@@ -1,0 +1,2280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>The Hidden Connection — Radical Centre &amp; Orthocentre</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg-deep: #040712;
+    --bg-panel: rgba(9, 14, 30, 0.78);
+    --bg-panel-solid: #0b1124;
+    --border-subtle: rgba(148, 163, 184, 0.18);
+    --border-glow: rgba(56, 189, 248, 0.35);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --cyan: #22d3ee;
+    --blue: #3b82f6;
+    --gold: #f59e0b;
+    --gold-bright: #fbbf24;
+    --emerald: #10b981;
+    --magenta: #ec4899;
+    --white-glow: #f8fafc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #0c1631 0%, #060b1a 55%, #03050d 100%);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    user-select: none;
+  }
+
+  #viewport {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 1;
+    cursor: default;
+  }
+
+  #viewport.dragging {
+    cursor: grabbing;
+  }
+
+  #viewport.hover-vertex {
+    cursor: grab;
+  }
+
+  /* Screen-projected 3D math labels */
+  #labels-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    overflow: hidden;
+  }
+
+  .math-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 16px;
+    line-height: 1;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: rgba(5, 9, 22, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    backdrop-filter: blur(4px);
+    white-space: nowrap;
+    transition: opacity 0.25s ease;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  }
+
+  .math-label.vertex {
+    font-size: 18px;
+    color: #cffafe;
+    border-color: rgba(34, 211, 238, 0.5);
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
+  }
+
+  .math-label.center-1 { color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); font-size: 14px; }
+  .math-label.center-2 { color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); font-size: 14px; }
+  .math-label.center-3 { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); font-size: 14px; }
+
+  .math-label.point-p {
+    font-size: 19px;
+    color: #fef08a;
+    background: rgba(38, 25, 4, 0.85);
+    border-color: rgba(251, 191, 36, 0.8);
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+  }
+
+  .math-label.foot {
+    font-size: 13px;
+    color: #f9a8d4;
+    border-color: rgba(236, 72, 153, 0.4);
+  }
+
+  .math-label.angle-90 {
+    font-family: 'Inter', sans-serif;
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.85);
+    border-color: rgba(248, 250, 252, 0.35);
+    padding: 2px 6px;
+  }
+
+  .math-label.probe {
+    font-size: 15px;
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.55);
+  }
+
+  .math-label sub {
+    font-size: 0.72em;
+    font-style: normal;
+  }
+
+  /* Top Bar */
+  #topbar {
+    position: fixed;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .top-pill {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(14px);
+    padding: 8px 14px;
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  }
+
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--gold-bright);
+    box-shadow: 0 0 10px var(--gold-bright);
+    flex-shrink: 0;
+  }
+
+  .app-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .scene-badge {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.12);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(14px);
+    transition: all 0.2s ease;
+  }
+
+  .icon-btn:hover {
+    border-color: var(--border-glow);
+    background: rgba(15, 23, 48, 0.9);
+    color: #ffffff;
+  }
+
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  /* Minimal Scene Caption */
+  #caption-container {
+    position: fixed;
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    text-align: center;
+    pointer-events: none;
+    max-width: min(640px, calc(100vw - 32px));
+  }
+
+  #caption-main {
+    display: inline-block;
+    font-size: clamp(16px, 2.2vw, 24px);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #f8fafc;
+    background: rgba(6, 10, 24, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    backdrop-filter: blur(12px);
+    padding: 8px 20px;
+    border-radius: 999px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    transition: all 0.35s ease;
+  }
+
+  #caption-main.climax {
+    color: #fef08a;
+    border-color: rgba(251, 191, 36, 0.65);
+    box-shadow: 0 0 28px rgba(251, 191, 36, 0.28), 0 8px 32px rgba(0, 0, 0, 0.5);
+    letter-spacing: 0.08em;
+  }
+
+  #caption-sub {
+    margin-top: 8px;
+    display: inline-block;
+    font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif;
+    font-size: clamp(14px, 1.6vw, 18px);
+    font-weight: 600;
+    color: var(--cyan);
+    background: rgba(6, 10, 24, 0.78);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    padding: 5px 14px;
+    border-radius: 999px;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: all 0.35s ease;
+  }
+
+  #caption-sub.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Degenerate Warning Toast */
+  #degenerate-warning {
+    position: fixed;
+    top: 140px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    background: rgba(127, 29, 29, 0.9);
+    border: 1px solid rgba(248, 113, 113, 0.6);
+    color: #fecaca;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 16px;
+    border-radius: 999px;
+    display: none;
+    pointer-events: none;
+  }
+
+  /* Side Panel (Annotations + Controls) */
+  #side-panel {
+    position: fixed;
+    top: 66px;
+    right: 16px;
+    bottom: 92px;
+    width: 310px;
+    max-width: calc(100vw - 32px);
+    z-index: 18;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  }
+
+  #side-panel.collapsed {
+    transform: translateX(calc(100% + 24px));
+    opacity: 0;
+  }
+
+  .panel-card {
+    pointer-events: auto;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(16px);
+    border-radius: 14px;
+    padding: 13px 15px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+    overflow-y: auto;
+  }
+
+  .panel-card::-webkit-scrollbar {
+    width: 4px;
+  }
+  .panel-card::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+  }
+
+  .card-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-label span.tag {
+    color: var(--cyan);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
+  /* Equation steps */
+  .eq-block {
+    font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', Georgia, serif;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: #e2e8f0;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    margin-bottom: 6px;
+    transition: all 0.3s ease;
+  }
+
+  .eq-block.active {
+    background: rgba(34, 211, 238, 0.12);
+    border-color: rgba(34, 211, 238, 0.55);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.14);
+  }
+
+  .eq-block.gold {
+    background: rgba(251, 191, 36, 0.12);
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fef08a;
+  }
+
+  .eq-block .hl-b { color: #60a5fa; font-weight: 700; }
+  .eq-block .hl-g { color: #fbbf24; font-weight: 700; }
+  .eq-block .hl-e { color: #34d399; font-weight: 700; }
+  .eq-block .hl-m { color: #f472b6; font-weight: 700; }
+  .eq-block .hl-c { color: #22d3ee; font-weight: 700; }
+
+  .eq-note {
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* Live Metrics Grid */
+  .metric-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  }
+
+  .metric-row:last-child {
+    border-bottom: none;
+  }
+
+  .metric-name {
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .metric-val {
+    font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: #f8fafc;
+  }
+
+  .metric-val.equal {
+    color: var(--gold-bright);
+  }
+
+  /* Interactive Controls */
+  .preset-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .preset-btn {
+    padding: 6px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(15, 23, 42, 0.7);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .preset-btn:hover, .preset-btn.active {
+    background: rgba(34, 211, 238, 0.16);
+    border-color: rgba(34, 211, 238, 0.55);
+    color: #ffffff;
+  }
+
+  .toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .toggle-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-primary);
+    transition: border-color 0.2s ease;
+  }
+
+  .toggle-item:hover {
+    border-color: rgba(148, 163, 184, 0.3);
+  }
+
+  .toggle-item input {
+    accent-color: var(--cyan);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .drag-hint {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.08);
+    border: 1px dashed rgba(34, 211, 238, 0.35);
+    padding: 6px 9px;
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  /* Bottom Timeline Bar */
+  #timeline-bar {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+    z-index: 20;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(16px);
+    border-radius: 14px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  .playback-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .ctrl-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(15, 23, 42, 0.75);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .ctrl-btn:hover {
+    border-color: var(--border-glow);
+    background: rgba(30, 41, 75, 0.9);
+  }
+
+  .ctrl-btn.primary {
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    border-color: rgba(56, 189, 248, 0.6);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(14, 165, 233, 0.35);
+  }
+
+  .ctrl-btn.primary:hover {
+    filter: brightness(1.1);
+  }
+
+  .ctrl-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .scenes-track {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 5px;
+    align-items: center;
+  }
+
+  .scene-seg {
+    position: relative;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(15, 23, 42, 0.65);
+    cursor: pointer;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    transition: border-color 0.2s ease, transform 0.15s ease;
+  }
+
+  .scene-seg:hover {
+    border-color: rgba(56, 189, 248, 0.55);
+    transform: translateY(-1px);
+  }
+
+  .scene-seg.active {
+    border-color: rgba(34, 211, 238, 0.75);
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.2);
+  }
+
+  .scene-seg.done {
+    border-color: rgba(34, 211, 238, 0.3);
+  }
+
+  .scene-seg .fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, rgba(34, 211, 238, 0.26), rgba(59, 130, 246, 0.34));
+    pointer-events: none;
+  }
+
+  .scene-seg.done .fill {
+    width: 100%;
+    background: rgba(34, 211, 238, 0.16);
+  }
+
+  .scene-seg .seg-text {
+    position: relative;
+    z-index: 2;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scene-seg.active .seg-text {
+    color: #ffffff;
+  }
+
+  .time-readout {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    min-width: 44px;
+    text-align: right;
+  }
+
+  @media (max-width: 960px) {
+    .scene-seg .seg-label-full { display: none; }
+    .scene-seg .seg-label-num { display: inline; }
+    #side-panel { width: 270px; }
+  }
+  @media (min-width: 961px) {
+    .scene-seg .seg-label-full { display: inline; }
+    .scene-seg .seg-label-num { display: none; }
+  }
+  @media (max-width: 680px) {
+    .app-title { font-size: 11px; letter-spacing: 0.08em; }
+    .scene-badge { display: none; }
+    .time-readout { display: none; }
+    #side-panel {
+      top: auto;
+      bottom: 84px;
+      right: 12px;
+      left: 12px;
+      width: auto;
+      max-height: 44vh;
+    }
+    #side-panel.collapsed {
+      transform: translateY(calc(100% + 24px));
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="viewport"></div>
+<div id="labels-layer"></div>
+
+<!-- Top Navigation Bar -->
+<header id="topbar">
+  <div class="top-pill">
+    <span class="brand-dot"></span>
+    <span class="app-title">RADICAL CENTRE &amp; ORTHOCENTRE</span>
+    <span class="scene-badge" id="scene-badge">SCENE 1 / 9</span>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn" id="btn-toggle-panel" title="Toggle Math &amp; Controls Panel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      <span>Panel</span>
+    </button>
+    <button class="icon-btn" id="btn-fullscreen" title="Toggle Fullscreen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      <span>Fullscreen</span>
+    </button>
+  </div>
+</header>
+
+<!-- Minimal Cinematic Caption -->
+<div id="caption-container">
+  <div id="caption-main">Start with triangle ABC</div>
+  <div><span id="caption-sub"></span></div>
+</div>
+
+<div id="degenerate-warning">Vertices are nearly collinear — drag a vertex to restore triangle ABC</div>
+
+<!-- Compact Mathematical Side Panel -->
+<aside id="side-panel">
+  <!-- Dynamic Math / Equations Card -->
+  <div class="panel-card" id="equations-card">
+    <div class="card-label">
+      <span id="eq-card-title">MATHEMATICAL INSIGHT</span>
+      <span class="tag" id="tri-type-tag">ACUTE</span>
+    </div>
+    <div id="equations-content"></div>
+  </div>
+
+  <!-- Live Numerical Verification Card -->
+  <div class="panel-card" id="metrics-card">
+    <div class="card-label">
+      <span>LIVE POWER VERIFICATION</span>
+      <span class="tag" id="pow-status-tag">EQUAL</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name"><span class="swatch" style="background:var(--blue)"></span>Pow<sub>1</sub>(P) [AB]</span>
+      <span class="metric-val equal" id="val-pow1">0.00</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name"><span class="swatch" style="background:var(--gold)"></span>Pow<sub>2</sub>(P) [BC]</span>
+      <span class="metric-val equal" id="val-pow2">0.00</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name"><span class="swatch" style="background:var(--emerald)"></span>Pow<sub>3</sub>(P) [CA]</span>
+      <span class="metric-val equal" id="val-pow3">0.00</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name"><span class="swatch" style="background:var(--gold-bright)"></span>Point P (x, y)</span>
+      <span class="metric-val" id="val-pcoords">(0.00, 0.00)</span>
+    </div>
+  </div>
+
+  <!-- Interactive Lab Controls Card -->
+  <div class="panel-card" id="controls-card">
+    <div class="card-label">
+      <span>GEOMETRY LAB CONTROLS</span>
+      <span class="tag">INTERACTIVE</span>
+    </div>
+    <div class="preset-row">
+      <button class="preset-btn active" id="preset-acute">Acute</button>
+      <button class="preset-btn" id="preset-obtuse">Obtuse</button>
+      <button class="preset-btn" id="preset-right">Right 90°</button>
+    </div>
+    <div class="toggle-list">
+      <label class="toggle-item"><span>Circles (AB, BC, CA)</span><input type="checkbox" id="chk-circles" checked /></label>
+      <label class="toggle-item"><span>Radical Axes</span><input type="checkbox" id="chk-radaxes" checked /></label>
+      <label class="toggle-item"><span>Altitudes</span><input type="checkbox" id="chk-altitudes" checked /></label>
+      <label class="toggle-item"><span>Perpendicular Markers</span><input type="checkbox" id="chk-perp" checked /></label>
+      <label class="toggle-item"><span>Mathematical Equations</span><input type="checkbox" id="chk-equations" checked /></label>
+    </div>
+    <div class="drag-hint">Drag vertices A, B, C directly in viewport</div>
+  </div>
+</aside>
+
+<!-- Bottom Cinematic Timeline -->
+<footer id="timeline-bar">
+  <div class="playback-group">
+    <button class="ctrl-btn" id="btn-prev" title="Previous Scene">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+    </button>
+    <button class="ctrl-btn primary" id="btn-play" title="Play / Pause (Space)">
+      <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+      <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="ctrl-btn" id="btn-next" title="Next Scene">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+    </button>
+    <button class="ctrl-btn" id="btn-reset" title="Reset Construction">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+
+  <div class="scenes-track" id="scenes-track"></div>
+  <div class="time-readout" id="time-readout">1 / 9</div>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. SCENE DEFINITIONS & PRESET TRIANGLES
+     ========================================================================= */
+  const SCENES = [
+    { id: 1, short: '1. △ABC',      name: 'Construct the Triangle',         duration: 6.0  },
+    { id: 2, short: '2. Circles',   name: 'Three Diameter Circles',         duration: 9.0  },
+    { id: 3, short: '3. 90° Angle', name: 'Diameter Property',              duration: 9.5  },
+    { id: 4, short: '4. Rad Axis',  name: 'Introduce Radical Axis',         duration: 9.5  },
+    { id: 5, short: '5. 3 Axes',    name: 'Derive Three Radical Axes',      duration: 9.0  },
+    { id: 6, short: '6. Rad Ctr',   name: 'Discover Radical Centre',        duration: 7.5  },
+    { id: 7, short: '7. Ortho',     name: 'Discover the Orthocentre',       duration: 9.5  },
+    { id: 8, short: '8. Proof',     name: 'Algebraic Verification',         duration: 11.0 },
+    { id: 9, short: '9. Lab',       name: 'Interactive Exploration',        duration: 9999 }
+  ];
+
+  const PRESETS = {
+    acute: {
+      A: { x: -0.75, y:  2.05 },
+      B: { x: -3.05, y: -1.85 },
+      C: { x:  3.25, y: -1.85 }
+    },
+    obtuse: {
+      A: { x: -2.35, y:  1.85 },
+      B: { x: -0.85, y: -0.55 },
+      C: { x:  3.15, y: -0.75 }
+    },
+    right: {
+      A: { x: -2.35, y:  1.95 },
+      B: { x: -2.35, y: -1.85 },
+      C: { x:  3.15, y: -1.85 }
+    }
+  };
+
+  /* =========================================================================
+     2. APPLICATION STATE
+     ========================================================================= */
+  const state = {
+    vertices: {
+      A: new THREE.Vector2(PRESETS.acute.A.x, PRESETS.acute.A.y),
+      B: new THREE.Vector2(PRESETS.acute.B.x, PRESETS.acute.B.y),
+      C: new THREE.Vector2(PRESETS.acute.C.x, PRESETS.acute.C.y)
+    },
+    sceneIndex: 0,      // 0..8
+    sceneTime: 0,       // seconds within current scene
+    isPlaying: true,
+    activePreset: 'acute',
+    toggles: {
+      circles: true,
+      radAxes: true,
+      altitudes: true,
+      perpMarkers: true,
+      equations: true
+    },
+    draggingVertex: null,
+    hoveredVertex: null,
+    isOrbiting: false,
+    orbitStart: { x: 0, y: 0 },
+    userCamOffset: { theta: 0, phi: 0, zoom: 1.0 },
+    panelOpen: true,
+    geom: null
+  };
+
+  /* =========================================================================
+     3. EXACT MATHEMATICAL ENGINE
+     ========================================================================= */
+  function vSub(u, v) { return new THREE.Vector2(u.x - v.x, u.y - v.y); }
+  function vAdd(u, v) { return new THREE.Vector2(u.x + v.x, u.y + v.y); }
+  function vScale(u, s) { return new THREE.Vector2(u.x * s, u.y * s); }
+  function vDot(u, v) { return u.x * v.x + u.y * v.y; }
+  function vMid(u, v) { return new THREE.Vector2((u.x + v.x) * 0.5, (u.y + v.y) * 0.5); }
+  function vDist(u, v) { return Math.hypot(u.x - v.x, u.y - v.y); }
+
+  function projectPointOnLine(pt, lineA, lineB) {
+    const ab = vSub(lineB, lineA);
+    const lenSq = vDot(ab, ab);
+    if (lenSq < 1e-10) return lineA.clone();
+    const t = vDot(vSub(pt, lineA), ab) / lenSq;
+    return vAdd(lineA, vScale(ab, t));
+  }
+
+  function computeTriangleGeometry(A, B, C) {
+    const area2 = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+    const degenerate = Math.abs(area2) < 1e-2;
+
+    // 1. Exact Circles with Sides as Diameters
+    const O1 = vMid(A, B), r1 = vDist(A, B) * 0.5;
+    const O2 = vMid(B, C), r2 = vDist(B, C) * 0.5;
+    const O3 = vMid(C, A), r3 = vDist(C, A) * 0.5;
+
+    // 2. Exact Feet of Altitudes (also exact 2nd intersection of each pair of circles!)
+    // Circle(AB) ∩ Circle(CA) = {A, D}; Circle(AB) ∩ Circle(BC) = {B, E}; Circle(BC) ∩ Circle(CA) = {C, F}
+    const D = projectPointOnLine(A, B, C);
+    const E = projectPointOnLine(B, C, A);
+    const F = projectPointOnLine(C, A, B);
+
+    // 3. Exact Radical Centre P solved from the Radical Axis linear equations:
+    // L13 (S1 - S3 = 0): (X - A)·(C - B) = 0  =>  a1*x + b1*y = c1
+    // L12 (S1 - S2 = 0): (X - B)·(C - A) = 0  =>  a2*x + b2*y = c2
+    const a1 = C.x - B.x, b1 = C.y - B.y, c1 = a1 * A.x + b1 * A.y;
+    const a2 = C.x - A.x, b2 = C.y - A.y, c2 = a2 * B.x + b2 * B.y;
+    const det = a1 * b2 - a2 * b1;
+
+    let P;
+    if (Math.abs(det) > 1e-8) {
+      P = new THREE.Vector2(
+        (c1 * b2 - c2 * b1) / det,
+        (a1 * c2 - a2 * c1) / det
+      );
+    } else {
+      P = new THREE.Vector2((A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3);
+    }
+
+    // 4. Exact Circle Powers of P: Pow_i(P) = |P - O_i|^2 - r_i^2 = (P - U)·(P - V)
+    const pow1 = vDot(vSub(P, A), vSub(P, B));
+    const pow2 = vDot(vSub(P, B), vSub(P, C));
+    const pow3 = vDot(vSub(P, C), vSub(P, A));
+
+    // 5. Intersection of Radical Axis AP with Line of Centres O1O3 (for Scene 4 perp marker)
+    const M13 = projectPointOnLine(A, O1, O3);
+
+    // 6. Triangle Classification (Acute, Right, Obtuse)
+    const dA = vDot(vSub(B, A), vSub(C, A));
+    const dB = vDot(vSub(A, B), vSub(C, B));
+    const dC = vDot(vSub(A, C), vSub(B, C));
+    const epsRight = 0.08;
+    let triType = 'ACUTE';
+    if (Math.abs(dA) < epsRight || Math.abs(dB) < epsRight || Math.abs(dC) < epsRight) {
+      triType = 'RIGHT 90°';
+    } else if (dA < 0 || dB < 0 || dC < 0) {
+      triType = 'OBTUSE';
+    }
+
+    // 7. Centroid for smart camera framing
+    const centroid = new THREE.Vector2((A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3);
+
+    return {
+      degenerate, area2, triType, centroid,
+      A: A.clone(), B: B.clone(), C: C.clone(),
+      O1, r1, O2, r2, O3, r3,
+      D, E, F, M13, P,
+      pow1, pow2, pow3
+    };
+  }
+
+  /* =========================================================================
+     4. THREE.JS SCENE, RENDERER, LIGHTING & LABORATORY ENVIRONMENT
+     ========================================================================= */
+  const container = document.getElementById('viewport');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x050918, 0.018);
+
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 120);
+  camera.position.set(-0.2, -0.6, 13.8);
+  camera.lookAt(-0.2, 0.0, 0);
+
+  // Camera smooth targets
+  const camTargetPos = new THREE.Vector3(-0.2, -0.6, 13.8);
+  const camTargetLook = new THREE.Vector3(0, 0.1, 0);
+  const camCurrentLook = new THREE.Vector3(0, 0.1, 0);
+
+  // Cinematic PBR Lighting
+  const ambientLight = new THREE.AmbientLight(0x8ba3c7, 0.55);
+  scene.add(ambientLight);
+
+  const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x0f172a, 0.6);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+  keyLight.position.set(6, 10, 14);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.width = 1024;
+  keyLight.shadow.mapSize.height = 1024;
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0xf59e0b, 0.45);
+  rimLight.position.set(-10, -6, 8);
+  scene.add(rimLight);
+
+  const pGlowLight = new THREE.PointLight(0xfbbf24, 0, 7, 2);
+  pGlowLight.position.set(0, 0, 0.6);
+  scene.add(pGlowLight);
+
+  // Dark Mathematical Laboratory Plane & Subtle Coordinate Grid
+  const labGroup = new THREE.Group();
+  scene.add(labGroup);
+
+  const planeGeo = new THREE.PlaneGeometry(56, 56);
+  const planeMat = new THREE.MeshStandardMaterial({
+    color: 0x060b19,
+    roughness: 0.72,
+    metalness: 0.25
+  });
+  const basePlane = new THREE.Mesh(planeGeo, planeMat);
+  basePlane.position.z = -0.14;
+  basePlane.receiveShadow = true;
+  labGroup.add(basePlane);
+
+  const gridHelper = new THREE.GridHelper(44, 44, 0x1e3a5f, 0x0f1d36);
+  gridHelper.rotation.x = Math.PI / 2;
+  gridHelper.position.z = -0.12;
+  gridHelper.material.transparent = true;
+  gridHelper.material.opacity = 0.42;
+  labGroup.add(gridHelper);
+
+  /* =========================================================================
+     5. REUSABLE 3D GEOMETRY PRIMITIVES & OBJECT POOL
+     ========================================================================= */
+  const Z = {
+    CIRCLE_1: -0.045,
+    CIRCLE_2: -0.030,
+    CIRCLE_3: -0.015,
+    EXT_LINE: 0.005,
+    CENTRE_LINE: 0.012,
+    TRIANGLE: 0.025,
+    PROBE: 0.032,
+    RAD_AXIS: 0.042,
+    ALTITUDE: 0.052,
+    PERP: 0.056,
+    POINTS: 0.068
+  };
+
+  const COLORS = {
+    tri: 0x22d3ee,
+    c1: 0x3b82f6,
+    c2: 0xf59e0b,
+    c3: 0x10b981,
+    rad: 0xf8fafc,
+    alt: 0xec4899,
+    gold: 0xfbbf24,
+    centreLine: 0x38bdf8
+  };
+
+  // Dynamic glowing cylinder segment between 2D points (with progress 0..1)
+  function createCylinderSegment(color, radius, opacity = 1, emissiveIntensity = 0.55) {
+    const geo = new THREE.CylinderGeometry(radius, radius, 1, 16, 1);
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity,
+      metalness: 0.45,
+      roughness: 0.22,
+      transparent: true,
+      opacity
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  const _upVec = new THREE.Vector3(0, 1, 0);
+  function updateSegment(mesh, p1, p2, z, progress = 1, opacity = 1, colorHex = null) {
+    if (progress <= 0.001 || opacity <= 0.005) {
+      mesh.visible = false;
+      return;
+    }
+    const dx = (p2.x - p1.x) * progress;
+    const dy = (p2.y - p1.y) * progress;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-5) {
+      mesh.visible = false;
+      return;
+    }
+    mesh.visible = true;
+    mesh.position.set(p1.x + dx * 0.5, p1.y + dy * 0.5, z);
+    mesh.scale.set(1, len, 1);
+    const dir = new THREE.Vector3(dx / len, dy / len, 0);
+    mesh.quaternion.setFromUnitVectors(_upVec, dir);
+    mesh.material.opacity = opacity;
+    if (colorHex !== null) {
+      mesh.material.color.setHex(colorHex);
+      mesh.material.emissive.setHex(colorHex);
+    }
+  }
+
+  // Infinite / extended line through two points (clipped to a generous span around midpoint)
+  function getExtendedEndpoints(p1, p2, halfSpan = 9.5) {
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) return [p1.clone(), p2.clone()];
+    const ux = dx / len, uy = dy / len;
+    const mid = vMid(p1, p2);
+    return [
+      new THREE.Vector2(mid.x - ux * halfSpan, mid.y - uy * halfSpan),
+      new THREE.Vector2(mid.x + ux * halfSpan, mid.y + uy * halfSpan)
+    ];
+  }
+
+  // Dashed line helper (for obtuse triangle side extensions & parallel hints)
+  function createDashedLine(color) {
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(1, 0, 0)
+    ]);
+    const mat = new THREE.LineDashedMaterial({
+      color,
+      dashSize: 0.18,
+      gapSize: 0.14,
+      transparent: true,
+      opacity: 0.5
+    });
+    const line = new THREE.Line(geo, mat);
+    line.visible = false;
+    scene.add(line);
+    return line;
+  }
+
+  function updateDashedLine(line, p1, p2, z, opacity = 0.45) {
+    if (opacity <= 0.01 || vDist(p1, p2) < 1e-4) {
+      line.visible = false;
+      return;
+    }
+    line.visible = true;
+    const pos = line.geometry.attributes.position;
+    pos.setXYZ(0, p1.x, p1.y, z);
+    pos.setXYZ(1, p2.x, p2.y, z);
+    pos.needsUpdate = true;
+    line.computeLineDistances();
+    line.material.opacity = opacity;
+  }
+
+  // Animated 3D Circle (Glass disk + Metallic torus arc)
+  const CIRCLE_SEGS = 128;
+  function createMathCircle(color, zPlane) {
+    const group = new THREE.Group();
+    group.position.z = zPlane;
+
+    // Glass disk
+    const diskGeo = new THREE.CircleGeometry(1, CIRCLE_SEGS);
+    const diskMat = new THREE.MeshPhysicalMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.16,
+      metalness: 0.1,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.11,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const disk = new THREE.Mesh(diskGeo, diskMat);
+    group.add(disk);
+
+    // Metallic glowing rim (uses dynamic BufferGeometry for exact sweep 0..2π)
+    const rimGeo = new THREE.BufferGeometry();
+    const rimPositions = new Float32Array((CIRCLE_SEGS + 1) * 3);
+    rimGeo.setAttribute('position', new THREE.BufferAttribute(rimPositions, 3));
+    const rimMat = new THREE.LineBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.95
+    });
+    const rimLine = new THREE.Line(rimGeo, rimMat);
+    group.add(rimLine);
+
+    // Secondary thicker metallic torus for full PBR sheen
+    const torusGeo = new THREE.TorusGeometry(1, 0.026, 14, CIRCLE_SEGS);
+    const torusMat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.65,
+      metalness: 0.6,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.9
+    });
+    const torus = new THREE.Mesh(torusGeo, torusMat);
+    group.add(torus);
+
+    group.visible = false;
+    scene.add(group);
+    return { group, disk, rimLine, torus, color };
+  }
+
+  function updateMathCircle(cObj, center, radius, progress = 1, opacity = 1, diskAlpha = 0.11) {
+    if (progress <= 0.002 || opacity <= 0.005 || radius < 1e-4) {
+      cObj.group.visible = false;
+      return;
+    }
+    cObj.group.visible = true;
+    cObj.group.position.x = center.x;
+    cObj.group.position.y = center.y;
+
+    const p = Math.min(1, Math.max(0, progress));
+    // Full torus when sweep complete, progressive arc while drawing
+    if (p >= 0.995) {
+      cObj.torus.visible = true;
+      cObj.torus.scale.set(radius, radius, 1);
+      cObj.torus.material.opacity = opacity;
+      cObj.rimLine.visible = false;
+    } else {
+      cObj.torus.visible = false;
+      cObj.rimLine.visible = true;
+      const pos = cObj.rimLine.geometry.attributes.position;
+      const maxAngle = p * Math.PI * 2;
+      for (let i = 0; i <= CIRCLE_SEGS; i++) {
+        const a = (i / CIRCLE_SEGS) * maxAngle;
+        pos.setXYZ(i, Math.cos(a) * radius, Math.sin(a) * radius, 0);
+      }
+      pos.needsUpdate = true;
+      cObj.rimLine.material.opacity = opacity;
+    }
+
+    cObj.disk.scale.set(radius, radius, 1);
+    cObj.disk.material.opacity = diskAlpha * opacity * p;
+  }
+
+  // Glowing Sphere Point with optional halo
+  function createGlowPoint(color, radius, withHalo = false) {
+    const group = new THREE.Group();
+    const sphereGeo = new THREE.SphereGeometry(radius, 24, 24);
+    const sphereMat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.85,
+      metalness: 0.35,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 1
+    });
+    const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+    group.add(sphere);
+
+    let halo1 = null, halo2 = null;
+    if (withHalo) {
+      const hGeo1 = new THREE.RingGeometry(radius * 1.45, radius * 1.9, 48);
+      const hMat1 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+      halo1 = new THREE.Mesh(hGeo1, hMat1);
+      group.add(halo1);
+
+      const hGeo2 = new THREE.RingGeometry(radius * 2.2, radius * 2.55, 48);
+      const hMat2 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide });
+      halo2 = new THREE.Mesh(hGeo2, hMat2);
+      group.add(halo2);
+    }
+
+    group.visible = false;
+    scene.add(group);
+    return { group, sphere, halo1, halo2 };
+  }
+
+  function updateGlowPoint(ptObj, pos2D, z, scale = 1, opacity = 1, pulsePhase = 0) {
+    if (scale <= 0.01 || opacity <= 0.01) {
+      ptObj.group.visible = false;
+      return;
+    }
+    ptObj.group.visible = true;
+    ptObj.group.position.set(pos2D.x, pos2D.y, z);
+    ptObj.sphere.scale.setScalar(scale);
+    ptObj.sphere.material.opacity = opacity;
+    if (ptObj.halo1) {
+      const p1 = 1 + 0.18 * Math.sin(pulsePhase * 3.0);
+      ptObj.halo1.scale.setScalar(scale * p1);
+      ptObj.halo1.material.opacity = opacity * 0.55;
+    }
+    if (ptObj.halo2) {
+      const p2 = 1 + 0.26 * Math.sin(pulsePhase * 3.0 - 1.1);
+      ptObj.halo2.scale.setScalar(scale * p2);
+      ptObj.halo2.material.opacity = opacity * 0.28;
+    }
+  }
+
+  // Right-Angle Square Marker (L-shaped corner in 3D)
+  function createRightAngleMarker(color = 0xf8fafc) {
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, 0)
+    ]);
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 });
+    const line = new THREE.Line(geo, mat);
+    line.visible = false;
+    scene.add(line);
+    return line;
+  }
+
+  function updateRightAngleMarker(line, corner, toward1, toward2, z, size = 0.26, opacity = 1, colorHex = null) {
+    if (opacity <= 0.01) {
+      line.visible = false;
+      return;
+    }
+    const u1 = vSub(toward1, corner);
+    const u2 = vSub(toward2, corner);
+    const l1 = u1.length(), l2 = u2.length();
+    if (l1 < 1e-4 || l2 < 1e-4) {
+      line.visible = false;
+      return;
+    }
+    u1.multiplyScalar(size / l1);
+    u2.multiplyScalar(size / l2);
+
+    const pA = vAdd(corner, u1);
+    const pB = vAdd(vAdd(corner, u1), u2);
+    const pC = vAdd(corner, u2);
+
+    const pos = line.geometry.attributes.position;
+    pos.setXYZ(0, pA.x, pA.y, z);
+    pos.setXYZ(1, pB.x, pB.y, z);
+    pos.setXYZ(2, pC.x, pC.y, z);
+    pos.needsUpdate = true;
+    line.material.opacity = opacity;
+    if (colorHex !== null) line.material.color.setHex(colorHex);
+    line.visible = true;
+  }
+
+  /* =========================================================================
+     6. INSTANTIATE ALL MATHEMATICAL 3D OBJECTS
+     ========================================================================= */
+  const objs = {
+    // Triangle edges
+    edgeAB: createCylinderSegment(COLORS.tri, 0.036, 1, 0.7),
+    edgeBC: createCylinderSegment(COLORS.tri, 0.036, 1, 0.7),
+    edgeCA: createCylinderSegment(COLORS.tri, 0.036, 1, 0.7),
+
+    // Obtuse side extension dashed lines
+    extBC: createDashedLine(0x64748b),
+    extCA: createDashedLine(0x64748b),
+    extAB: createDashedLine(0x64748b),
+
+    // Vertices
+    ptA: createGlowPoint(COLORS.tri, 0.115, true),
+    ptB: createGlowPoint(COLORS.tri, 0.115, true),
+    ptC: createGlowPoint(COLORS.tri, 0.115, true),
+
+    // Three diameter circles & centres
+    circleAB: createMathCircle(COLORS.c1, Z.CIRCLE_1),
+    circleBC: createMathCircle(COLORS.c2, Z.CIRCLE_2),
+    circleCA: createMathCircle(COLORS.c3, Z.CIRCLE_3),
+    ptO1: createGlowPoint(COLORS.c1, 0.075, false),
+    ptO2: createGlowPoint(COLORS.c2, 0.075, false),
+    ptO3: createGlowPoint(COLORS.c3, 0.075, false),
+
+    // Scene 3 diameter property probes (X on AB, Y on BC, Z on CA)
+    probePt: createGlowPoint(0xffffff, 0.09, true),
+    probeLeg1: createCylinderSegment(0xe0f2fe, 0.022, 0.9, 0.65),
+    probeLeg2: createCylinderSegment(0xe0f2fe, 0.022, 0.9, 0.65),
+    probeRightAngle: createRightAngleMarker(0xfef08a),
+
+    // Scene 4 line of centres O1-O3 & common chord highlight
+    centreLine13: createCylinderSegment(COLORS.centreLine, 0.024, 0.9, 0.8),
+    commonChordAD: createCylinderSegment(0xfef08a, 0.034, 0.95, 0.9),
+    perpM13: createRightAngleMarker(0x38bdf8),
+
+    // Three Radical Axes (luminous white lines)
+    radAP: createCylinderSegment(COLORS.rad, 0.025, 0.95, 0.9),
+    radBP: createCylinderSegment(COLORS.rad, 0.025, 0.95, 0.9),
+    radCP: createCylinderSegment(COLORS.rad, 0.025, 0.95, 0.9),
+
+    // Three Altitudes (magenta)
+    altA: createCylinderSegment(COLORS.alt, 0.032, 0.95, 0.85),
+    altB: createCylinderSegment(COLORS.alt, 0.032, 0.95, 0.85),
+    altC: createCylinderSegment(COLORS.alt, 0.032, 0.95, 0.85),
+
+    // Feet of altitudes D, E, F & Right-angle markers
+    ptD: createGlowPoint(COLORS.alt, 0.068, false),
+    ptE: createGlowPoint(COLORS.alt, 0.068, false),
+    ptF: createGlowPoint(COLORS.alt, 0.068, false),
+    perpD: createRightAngleMarker(0xf9a8d4),
+    perpE: createRightAngleMarker(0xf9a8d4),
+    perpF: createRightAngleMarker(0xf9a8d4),
+
+    // Radical Centre / Orthocentre P
+    ptP: createGlowPoint(COLORS.gold, 0.135, true)
+  };
+
+  /* =========================================================================
+     7. SCREEN-PROJECTED MATHEMATICAL LABELS
+     ========================================================================= */
+  const labelsLayer = document.getElementById('labels-layer');
+  function createLabel(html, cls) {
+    const el = document.createElement('div');
+    el.className = 'math-label ' + cls;
+    el.innerHTML = html;
+    el.style.opacity = '0';
+    labelsLayer.appendChild(el);
+    return el;
+  }
+
+  const labels = {
+    A: createLabel('A', 'vertex'),
+    B: createLabel('B', 'vertex'),
+    C: createLabel('C', 'vertex'),
+    O1: createLabel('O<sub>1</sub>', 'center-1'),
+    O2: createLabel('O<sub>2</sub>', 'center-2'),
+    O3: createLabel('O<sub>3</sub>', 'center-3'),
+    D: createLabel('D', 'foot'),
+    E: createLabel('E', 'foot'),
+    F: createLabel('F', 'foot'),
+    P: createLabel('P', 'point-p'),
+    probe: createLabel('X', 'probe'),
+    angle90: createLabel('90°', 'angle-90')
+  };
+
+  const _projVec = new THREE.Vector3();
+  function placeLabel(el, pos2D, z, opacity, offsetX = 0, offsetY = -22, customHtml = null) {
+    if (opacity <= 0.02 || !pos2D) {
+      el.style.opacity = '0';
+      return;
+    }
+    _projVec.set(pos2D.x, pos2D.y, z).project(camera);
+    const x = (_projVec.x * 0.5 + 0.5) * window.innerWidth + offsetX;
+    const y = (-_projVec.y * 0.5 + 0.5) * window.innerHeight + offsetY;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.opacity = String(opacity);
+    if (customHtml !== null && el.innerHTML !== customHtml) {
+      el.innerHTML = customHtml;
+    }
+  }
+
+  function hideAllLabels() {
+    Object.values(labels).forEach(el => { el.style.opacity = '0'; });
+  }
+
+  /* =========================================================================
+     8. EASING & TIMELINE HELPERS
+     ========================================================================= */
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - clamp01(t), 3); }
+  function easeInOutCubic(t) {
+    const x = clamp01(t);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+  function segProg(t, start, end) {
+    return easeInOutCubic((t - start) / (end - start));
+  }
+
+  function setCaption(main, sub = '', isClimax = false) {
+    const mEl = document.getElementById('caption-main');
+    const sEl = document.getElementById('caption-sub');
+    if (mEl.textContent !== main) mEl.textContent = main;
+    mEl.classList.toggle('climax', isClimax);
+    if (sub) {
+      if (sEl.textContent !== sub) sEl.textContent = sub;
+      sEl.classList.add('visible');
+    } else {
+      sEl.classList.remove('visible');
+    }
+  }
+
+  function setEquationsHTML(title, html) {
+    const titleEl = document.getElementById('eq-card-title');
+    const bodyEl = document.getElementById('equations-content');
+    if (titleEl.textContent !== title) titleEl.textContent = title;
+    if (bodyEl.dataset.key !== html) {
+      bodyEl.innerHTML = html;
+      bodyEl.dataset.key = html;
+    }
+  }
+
+  function resetAllVisuals() {
+    Object.values(objs).forEach(o => {
+      if (o.group) o.group.visible = false;
+      else o.visible = false;
+    });
+    hideAllLabels();
+    pGlowLight.intensity = 0;
+  }
+
+  // Helper to draw triangle ABC completely with outward label offsets
+  function showFullTriangle(g, opacity = 1, edgeProgAB = 1, edgeProgBC = 1, edgeProgCA = 1) {
+    updateSegment(objs.edgeAB, g.A, g.B, Z.TRIANGLE, edgeProgAB, opacity);
+    updateSegment(objs.edgeBC, g.B, g.C, Z.TRIANGLE, edgeProgBC, opacity);
+    updateSegment(objs.edgeCA, g.C, g.A, Z.TRIANGLE, edgeProgCA, opacity);
+
+    updateGlowPoint(objs.ptA, g.A, Z.POINTS, state.hoveredVertex === 'A' ? 1.25 : 1, opacity, clockTime);
+    updateGlowPoint(objs.ptB, g.B, Z.POINTS, state.hoveredVertex === 'B' ? 1.25 : 1, opacity, clockTime + 1);
+    updateGlowPoint(objs.ptC, g.C, Z.POINTS, state.hoveredVertex === 'C' ? 1.25 : 1, opacity, clockTime + 2);
+
+    // Smart outward label offsets from centroid
+    const offA = vSub(g.A, g.centroid).normalize();
+    const offB = vSub(g.B, g.centroid).normalize();
+    const offC = vSub(g.C, g.centroid).normalize();
+    placeLabel(labels.A, g.A, Z.POINTS, opacity, offA.x * 24, -offA.y * 24);
+    placeLabel(labels.B, g.B, Z.POINTS, opacity, offB.x * 24, -offB.y * 24);
+    placeLabel(labels.C, g.C, Z.POINTS, opacity, offC.x * 24, -offC.y * 24);
+  }
+
+  // Helper to draw obtuse side extensions if a foot falls outside the segment
+  function showSideExtensionsIfObtuse(g, opacity = 0.45) {
+    const ext = (line, u, v, foot) => {
+      const uv = vSub(v, u);
+      const lenSq = vDot(uv, uv);
+      if (lenSq < 1e-6) return;
+      const t = vDot(vSub(foot, u), uv) / lenSq;
+      if (t < 0) updateDashedLine(line, foot, u, Z.EXT_LINE, opacity);
+      else if (t > 1) updateDashedLine(line, v, foot, Z.EXT_LINE, opacity);
+      else line.visible = false;
+    };
+    ext(objs.extBC, g.B, g.C, g.D);
+    ext(objs.extCA, g.C, g.A, g.E);
+    ext(objs.extAB, g.A, g.B, g.F);
+  }
+
+  /* =========================================================================
+     9. DEDICATED SCENE FUNCTIONS (SCENES 1 TO 9)
+     ========================================================================= */
+
+  // SCENE 1 — Construct the Triangle
+  function updateScene1(t, g) {
+    setCaption('Start with triangle ABC');
+    setEquationsHTML('SCENE 1 · TRIANGLE ABC', `
+      <div class="eq-block active">Arbitrary scalene <span class="hl-c">△ABC</span>
+        <span class="eq-note">Vertices A, B, C define three distinct sides AB, BC, CA.</span>
+      </div>
+    `);
+
+    const pVerts = segProg(t, 0.0, 0.25);
+    const pAB = segProg(t, 0.20, 0.48);
+    const pBC = segProg(t, 0.42, 0.70);
+    const pCA = segProg(t, 0.64, 0.90);
+
+    showFullTriangle(g, pVerts, pAB, pBC, pCA);
+    camTargetPos.set(g.centroid.x, g.centroid.y - 0.3, 13.6);
+    camTargetLook.set(g.centroid.x, g.centroid.y + 0.15, 0);
+  }
+
+  // SCENE 2 — Three Circles with Sides as Diameters
+  function updateScene2(t, g) {
+    setCaption('Three circles — sides as diameters');
+    const p1 = segProg(t, 0.04, 0.34);
+    const p2 = segProg(t, 0.34, 0.64);
+    const p3 = segProg(t, 0.64, 0.94);
+
+    setEquationsHTML('SCENE 2 · DIAMETER CIRCLES', `
+      <div class="eq-block ${p1 > 0 && p2 === 0 ? 'active' : ''}"><span class="hl-b">Circle 1:</span> Diameter AB, centre O<sub>1</sub></div>
+      <div class="eq-block ${p2 > 0 && p3 === 0 ? 'active' : ''}"><span class="hl-g">Circle 2:</span> Diameter BC, centre O<sub>2</sub></div>
+      <div class="eq-block ${p3 > 0 ? 'active' : ''}"><span class="hl-e">Circle 3:</span> Diameter CA, centre O<sub>3</sub></div>
+    `);
+
+    showFullTriangle(g, 1);
+
+    updateMathCircle(objs.circleAB, g.O1, g.r1, p1, 0.95, 0.10);
+    updateGlowPoint(objs.ptO1, g.O1, Z.POINTS, p1, p1);
+    placeLabel(labels.O1, g.O1, Z.POINTS, p1, -18, -16);
+
+    updateMathCircle(objs.circleBC, g.O2, g.r2, p2, 0.95, 0.10);
+    updateGlowPoint(objs.ptO2, g.O2, Z.POINTS, p2, p2);
+    placeLabel(labels.O2, g.O2, Z.POINTS, p2, 0, 20);
+
+    updateMathCircle(objs.circleCA, g.O3, g.r3, p3, 0.95, 0.10);
+    updateGlowPoint(objs.ptO3, g.O3, Z.POINTS, p3, p3);
+    placeLabel(labels.O3, g.O3, Z.POINTS, p3, 18, -16);
+
+    camTargetPos.set(g.centroid.x, g.centroid.y - 0.6, 13.6);
+    camTargetLook.set(g.centroid.x, g.centroid.y, 0);
+  }
+
+  // SCENE 3 — Understand the Diameter Property (Thales' Theorem)
+  function updateScene3(t, g) {
+    setCaption('Angle in a semicircle = 90°');
+    showFullTriangle(g, 0.85);
+
+    let activeIdx = 0;
+    let localT = 0;
+    if (t < 0.46) { activeIdx = 0; localT = t / 0.46; }
+    else if (t < 0.73) { activeIdx = 1; localT = (t - 0.46) / 0.27; }
+    else { activeIdx = 2; localT = (t - 0.73) / 0.27; }
+
+    updateMathCircle(objs.circleAB, g.O1, g.r1, 1, activeIdx === 0 ? 1.0 : 0.22, activeIdx === 0 ? 0.13 : 0.04);
+    updateMathCircle(objs.circleBC, g.O2, g.r2, 1, activeIdx === 1 ? 1.0 : 0.22, activeIdx === 1 ? 0.13 : 0.04);
+    updateMathCircle(objs.circleCA, g.O3, g.r3, 1, activeIdx === 2 ? 1.0 : 0.22, activeIdx === 2 ? 0.13 : 0.04);
+
+    updateGlowPoint(objs.ptO1, g.O1, Z.POINTS, 0.9, activeIdx === 0 ? 1 : 0.3);
+    updateGlowPoint(objs.ptO2, g.O2, Z.POINTS, 0.9, activeIdx === 1 ? 1 : 0.3);
+    updateGlowPoint(objs.ptO3, g.O3, Z.POINTS, 0.9, activeIdx === 2 ? 1 : 0.3);
+
+    let center, radius, u, v, probeName, eqSub;
+    if (activeIdx === 0) {
+      center = g.O1; radius = g.r1; u = g.A; v = g.B; probeName = 'X'; eqSub = '∠AXB = 90°';
+    } else if (activeIdx === 1) {
+      center = g.O2; radius = g.r2; u = g.B; v = g.C; probeName = 'Y'; eqSub = '∠BYC = 90°';
+    } else {
+      center = g.O3; radius = g.r3; u = g.C; v = g.A; probeName = 'Z'; eqSub = '∠CZA = 90°';
+    }
+
+    setCaption('Angle in a semicircle = 90°', eqSub);
+    setEquationsHTML('SCENE 3 · THALES PROPERTY', `
+      <div class="eq-block ${activeIdx === 0 ? 'active' : ''}">Circle AB: <span class="hl-b">∠AXB = 90°</span></div>
+      <div class="eq-block ${activeIdx === 1 ? 'active' : ''}">Circle BC: <span class="hl-g">∠BYC = 90°</span></div>
+      <div class="eq-block ${activeIdx === 2 ? 'active' : ''}">Circle CA: <span class="hl-e">∠CZA = 90°</span></div>
+    `);
+
+    // Smoothly sweep probe point along circumference away from endpoints
+    const baseAngle = Math.atan2(u.y - center.y, u.x - center.x);
+    const sweepAngle = baseAngle + 0.45 + localT * (Math.PI - 0.9);
+    const probePos = new THREE.Vector2(
+      center.x + Math.cos(sweepAngle) * radius,
+      center.y + Math.sin(sweepAngle) * radius
+    );
+
+    updateGlowPoint(objs.probePt, probePos, Z.POINTS, 1.0, 1, clockTime);
+    updateSegment(objs.probeLeg1, u, probePos, Z.PROBE, 1, 0.95);
+    updateSegment(objs.probeLeg2, v, probePos, Z.PROBE, 1, 0.95);
+    updateRightAngleMarker(objs.probeRightAngle, probePos, u, v, Z.PERP, 0.28, 1, 0xfef08a);
+
+    const outDir = vSub(probePos, center).normalize();
+    placeLabel(labels.probe, probePos, Z.POINTS, 1, outDir.x * 22, -outDir.y * 22, probeName);
+    placeLabel(labels.angle90, probePos, Z.POINTS, 1, -outDir.x * 28, outDir.y * 28, '90°');
+
+    camTargetPos.set(center.x * 0.45, center.y * 0.45 - 0.4, 12.2);
+    camTargetLook.set(center.x * 0.45, center.y * 0.45, 0);
+  }
+
+  // SCENE 4 — Introduce the Radical Axis
+  function updateScene4(t, g) {
+    const showPerp = t > 0.58;
+    setCaption(
+      'Radical axis: equal powers',
+      showPerp ? 'AP ⟂ BC' : 'Common chord of Circles AB & CA'
+    );
+
+    setEquationsHTML('SCENE 4 · RADICAL AXIS', `
+      <div class="eq-block ${t < 0.45 ? 'active' : ''}">Circles <span class="hl-b">AB</span> &amp; <span class="hl-e">CA</span> intersect at A and D.
+        <span class="eq-note">Radical axis = common chord line AD.</span>
+      </div>
+      <div class="eq-block ${t >= 0.45 && t < 0.72 ? 'active' : ''}">Midpoints O<sub>1</sub>, O<sub>3</sub> ⇒ <span class="hl-c">O<sub>1</sub>O<sub>3</sub> ∥ BC</span></div>
+      <div class="eq-block ${t >= 0.72 ? 'active' : ''}">Radical axis ⟂ O<sub>1</sub>O<sub>3</sub> ⇒ <span class="hl-g">AP ⟂ BC</span></div>
+    `);
+
+    showFullTriangle(g, 0.9);
+    showSideExtensionsIfObtuse(g, 0.35);
+
+    // Focus Circles AB & CA, fade BC
+    updateMathCircle(objs.circleAB, g.O1, g.r1, 1, 0.95, 0.12);
+    updateMathCircle(objs.circleCA, g.O3, g.r3, 1, 0.95, 0.12);
+    updateMathCircle(objs.circleBC, g.O2, g.r2, 1, 0.14, 0.02);
+
+    updateGlowPoint(objs.ptO1, g.O1, Z.POINTS, 1, 1);
+    updateGlowPoint(objs.ptO3, g.O3, Z.POINTS, 1, 1);
+    placeLabel(labels.O1, g.O1, Z.POINTS, 1, -20, -14);
+    placeLabel(labels.O3, g.O3, Z.POINTS, 1, 20, -14);
+
+    // Highlight intersection D and common chord AD
+    const pChord = segProg(t, 0.12, 0.42);
+    updateGlowPoint(objs.ptD, g.D, Z.POINTS, pChord, pChord);
+    placeLabel(labels.D, g.D, Z.POINTS, pChord, 16, 18);
+    updateSegment(objs.commonChordAD, g.A, g.D, Z.RAD_AXIS + 0.004, pChord, 0.95, 0xfef08a);
+
+    // Full extended radical axis line through A & D
+    const pAxis = segProg(t, 0.30, 0.55);
+    const [r1a, r1b] = getExtendedEndpoints(g.A, g.D, 6.2);
+    updateSegment(objs.radAP, r1a, r1b, Z.RAD_AXIS, pAxis, 0.85, COLORS.rad);
+
+    // Glowing line of centres O1-O3 (parallel to BC)
+    const pMid = segProg(t, 0.46, 0.72);
+    updateSegment(objs.centreLine13, g.O1, g.O3, Z.CENTRE_LINE, pMid, 0.95, COLORS.centreLine);
+
+    // Perpendicular markers at M13 (on O1O3) and at D (on BC)
+    const pPerp = segProg(t, 0.66, 0.88);
+    updateRightAngleMarker(objs.perpM13, g.M13, g.A, g.O3, Z.PERP, 0.24, pPerp, 0x38bdf8);
+    updateRightAngleMarker(objs.perpD, g.D, g.A, g.C, Z.PERP, 0.28, pPerp, 0xfef08a);
+
+    camTargetPos.set(g.centroid.x, g.centroid.y - 0.5, 13.0);
+    camTargetLook.set(g.centroid.x, g.centroid.y, 0);
+  }
+
+  // SCENE 5 — Derive the Three Radical Axes
+  function updateScene5(t, g) {
+    const isUnified = t > 0.76;
+    setCaption('Three radical axes', isUnified ? 'Concurrent at P' : 'Each axis ⟂ opposite side');
+
+    const p1 = segProg(t, 0.02, 0.28);
+    const p2 = segProg(t, 0.28, 0.54);
+    const p3 = segProg(t, 0.54, 0.78);
+    const pUnify = segProg(t, 0.78, 0.96);
+
+    setEquationsHTML('SCENE 5 · THREE RADICAL AXES', `
+      <div class="eq-block ${p1 > 0 && p2 === 0 ? 'active' : ''}">Pair (AB, CA): <span class="hl-b">AP ⟂ BC</span></div>
+      <div class="eq-block ${p2 > 0 && p3 === 0 ? 'active' : ''}">Pair (AB, BC): <span class="hl-g">BP ⟂ AC</span></div>
+      <div class="eq-block ${p3 > 0 && !isUnified ? 'active' : ''}">Pair (BC, CA): <span class="hl-e">CP ⟂ AB</span></div>
+      <div class="eq-block ${isUnified ? 'gold' : ''}">All three axes concur at <strong>P</strong></div>
+    `);
+
+    showFullTriangle(g, 0.92);
+    showSideExtensionsIfObtuse(g, 0.35);
+
+    updateMathCircle(objs.circleAB, g.O1, g.r1, 1, 0.65, 0.07);
+    updateMathCircle(objs.circleBC, g.O2, g.r2, 1, 0.65, 0.07);
+    updateMathCircle(objs.circleCA, g.O3, g.r3, 1, 0.65, 0.07);
+
+    // Distinct initial colors -> transition to unified luminous white
+    const col1 = pUnify > 0.5 ? COLORS.rad : 0x60a5fa;
+    const col2 = pUnify > 0.5 ? COLORS.rad : 0xfbbf24;
+    const col3 = pUnify > 0.5 ? COLORS.rad : 0x34d399;
+
+    const [a1, a2] = getExtendedEndpoints(g.A, g.D, 6.4);
+    const [b1, b2] = getExtendedEndpoints(g.B, g.E, 6.4);
+    const [c1, c2] = getExtendedEndpoints(g.C, g.F, 6.4);
+
+    updateSegment(objs.radAP, a1, a2, Z.RAD_AXIS, p1, 0.92, col1);
+    updateSegment(objs.radBP, b1, b2, Z.RAD_AXIS, p2, 0.92, col2);
+    updateSegment(objs.radCP, c1, c2, Z.RAD_AXIS, p3, 0.92, col3);
+
+    updateRightAngleMarker(objs.perpD, g.D, g.A, g.C, Z.PERP, 0.25, p1 * 0.9, 0xe2e8f0);
+    updateRightAngleMarker(objs.perpE, g.E, g.B, g.A, Z.PERP, 0.25, p2 * 0.9, 0xe2e8f0);
+    updateRightAngleMarker(objs.perpF, g.F, g.C, g.B, Z.PERP, 0.25, p3 * 0.9, 0xe2e8f0);
+
+    // Reveal P as axes concur
+    updateGlowPoint(objs.ptP, g.P, Z.POINTS + 0.01, pUnify, pUnify, clockTime);
+    placeLabel(labels.P, g.P, Z.POINTS, pUnify, 18, -18);
+    pGlowLight.position.set(g.P.x, g.P.y, 0.7);
+    pGlowLight.intensity = pUnify * 1.4;
+
+    camTargetPos.set(g.centroid.x, g.centroid.y - 0.6, 13.8);
+    camTargetLook.set(g.centroid.x, g.centroid.y, 0);
+  }
+
+  // SCENE 6 — Discover the Radical Centre
+  function updateScene6(t, g) {
+    setCaption('Radical Centre = P', 'Pow₁(P) = Pow₂(P) = Pow₃(P)');
+    setEquationsHTML('SCENE 6 · RADICAL CENTRE', `
+      <div class="eq-block gold"><strong>Radical Centre P</strong>
+        <span class="eq-note">Unique point of equal power with respect to all three circles.</span>
+      </div>
+      <div class="eq-block active">Pow<sub>1</sub>(P) = Pow<sub>2</sub>(P) = Pow<sub>3</sub>(P)
+        <span class="eq-note">Current exact value: ${g.pow1.toFixed(2)}</span>
+      </div>
+    `);
+
+    showFullTriangle(g, 0.85);
+    showSideExtensionsIfObtuse(g, 0.35);
+
+    updateMathCircle(objs.circleAB, g.O1, g.r1, 1, 0.9, 0.11);
+    updateMathCircle(objs.circleBC, g.O2, g.r2, 1, 0.9, 0.11);
+    updateMathCircle(objs.circleCA, g.O3, g.r3, 1, 0.9, 0.11);
+
+    const [a1, a2] = getExtendedEndpoints(g.A, g.D, 6.8);
+    const [b1, b2] = getExtendedEndpoints(g.B, g.E, 6.8);
+    const [c1, c2] = getExtendedEndpoints(g.C, g.F, 6.8);
+    updateSegment(objs.radAP, a1, a2, Z.RAD_AXIS, 1, 0.95, COLORS.rad);
+    updateSegment(objs.radBP, b1, b2, Z.RAD_AXIS, 1, 0.95, COLORS.rad);
+    updateSegment(objs.radCP, c1, c2, Z.RAD_AXIS, 1, 0.95, COLORS.rad);
+
+    // Golden pulse on P
+    const pulse = 1.0 + 0.16 * Math.sin(clockTime * 4.0);
+    updateGlowPoint(objs.ptP, g.P, Z.POINTS + 0.015, pulse, 1, clockTime * 1.4);
+    placeLabel(labels.P, g.P, Z.POINTS, 1, 20, -20);
+    pGlowLight.position.set(g.P.x, g.P.y, 0.8);
+    pGlowLight.intensity = 2.0 + 0.6 * Math.sin(clockTime * 4.0);
+
+    // Zoom out to show all 3 circles together
+    camTargetPos.set(g.centroid.x, g.centroid.y - 0.7, 15.0);
+    camTargetLook.set(g.centroid.x, g.centroid.y, 0);
+  }
+
+  // SCENE 7 — Discover the Orthocentre (Main Revelation!)
+  function updateScene7(t, g) {
+    const pFade = segProg(t, 0.0, 0.25);
+    const pAltA = segProg(t, 0.18, 0.42);
+    const pAltB = segProg(t, 0.36, 0.60);
+    const pAltC = segProg(t, 0.54, 0.78);
+    const pReveal = segProg(t, 0.75, 0.92);
+
+    if (t < 0.72) {
+      setCaption('Radical axes = Altitudes of △ABC', 'AP ⟂ BC · BP ⟂ AC · CP ⟂ AB', false);
+    } else if (t < 0.86) {
+      setCaption('THE ORTHOCENTRE', 'All three altitudes meet at P', true);
+    } else {
+      setCaption('THE ORTHOCENTRE', 'P = Radical Centre = Orthocentre', true);
+    }
+
+    setEquationsHTML('SCENE 7 · THE REVELATION', `
+      <div class="eq-block ${pAltA > 0 && pAltB === 0 ? 'active' : ''}"><span class="hl-m">Altitude from A:</span> AD ⟂ BC</div>
+      <div class="eq-block ${pAltB > 0 && pAltC === 0 ? 'active' : ''}"><span class="hl-m">Altitude from B:</span> BE ⟂ AC</div>
+      <div class="eq-block ${pAltC > 0 && pReveal === 0 ? 'active' : ''}"><span class="hl-m">Altitude from C:</span> CF ⟂ AB</div>
+      <div class="eq-block ${pReveal > 0.2 ? 'gold' : ''}"><strong>P = Radical Centre = Orthocentre</strong></div>
+    `);
+
+    showFullTriangle(g, 1.0);
+    showSideExtensionsIfObtuse(g, 0.45);
+
+    // Gently fade circles while keeping them clearly visible
+    const cOp = 0.9 - pFade * 0.62;
+    const dOp = 0.11 - pFade * 0.08;
+    updateMathCircle(objs.circleAB, g.O1, g.r1, 1, cOp, dOp);
+    updateMathCircle(objs.circleBC, g.O2, g.r2, 1, cOp, dOp);
+    updateMathCircle(objs.circleCA, g.O3, g.r3, 1, cOp, dOp);
+
+    // Subtle white radical axes underneath
+    const [a1, a2] = getExtendedEndpoints(g.A, g.D, 6.4);
+    const [b1, b2] = getExtendedEndpoints(g.B, g.E, 6.4);
+    const [c1, c2] = getExtendedEndpoints(g.C, g.F, 6.4);
+    updateSegment(objs.radAP, a1, a2, Z.RAD_AXIS, 1, 0.32, COLORS.rad);
+    updateSegment(objs.radBP, b1, b2, Z.RAD_AXIS, 1, 0.32, COLORS.rad);
+    updateSegment(objs.radCP, c1, c2, Z.RAD_AXIS, 1, 0.32, COLORS.rad);
+
+    // Progressively draw magenta altitudes from vertices through P to feet
+    const drawAlt = (mesh, v, foot, p) => {
+      // Span from vertex to whichever of foot or P is farther along the line
+      const endPt = vDist(v, g.P) > vDist(v, foot) ? g.P : foot;
+      updateSegment(mesh, v, endPt, Z.ALTITUDE, p, 0.98, COLORS.alt);
+    };
+    drawAlt(objs.altA, g.A, g.D, pAltA);
+    drawAlt(objs.altB, g.B, g.E, pAltB);
+    drawAlt(objs.altC, g.C, g.F, pAltC);
+
+    updateGlowPoint(objs.ptD, g.D, Z.POINTS, pAltA, pAltA);
+    updateGlowPoint(objs.ptE, g.E, Z.POINTS, pAltB, pAltB);
+    updateGlowPoint(objs.ptF, g.F, Z.POINTS, pAltC, pAltC);
+    placeLabel(labels.D, g.D, Z.POINTS, pAltA, 14, 18);
+    placeLabel(labels.E, g.E, Z.POINTS, pAltB, 16, -12);
+    placeLabel(labels.F, g.F, Z.POINTS, pAltC, -18, -12);
+
+    updateRightAngleMarker(objs.perpD, g.D, g.A, g.C, Z.PERP, 0.28, pAltA, 0xf9a8d4);
+    updateRightAngleMarker(objs.perpE, g.E, g.B, g.A, Z.PERP, 0.28, pAltB, 0xf9a8d4);
+    updateRightAngleMarker(objs.perpF, g.F, g.C, g.B, Z.PERP, 0.28, pAltC, 0xf9a8d4);
+
+    // Radiant golden Orthocentre P
+    const pScale = 1.05 + 0.2 * pReveal + 0.12 * Math.sin(clockTime * 4.2);
+    updateGlowPoint(objs.ptP, g.P, Z.POINTS + 0.02, pScale, 1, clockTime * 1.6);
+    placeLabel(labels.P, g.P, Z.POINTS, 1, 22, -22);
+    pGlowLight.position.set(g.P.x, g.P.y, 0.9);
+    pGlowLight.intensity = 2.4 + 0.8 * pReveal;
+
+    // Cinematic camera pullback with subtle 3D depth angle
+    camTargetPos.set(g.centroid.x + 0.5 * pReveal, g.centroid.y - 1.8 * pReveal - 0.5, 13.4 + 1.6 * pReveal);
+    camTargetLook.set(g.centroid.x, g.centroid.y, 0);
+  }
+
+  // SCENE 8 — Algebraic Verification (Vector Dot Product Proof)
+  function updateScene8(t, g) {
+    setCaption('Algebraic Proof', 'Vector Form of Diameter Circles');
+
+    const step = Math.min(5, Math.floor(t * 6));
+    setEquationsHTML('SCENE 8 · VECTOR PROOF', `
+      <div class="eq-block ${step === 0 ? 'active' : ''}">
+        <span class="hl-b">S<sub>1</sub>:</span> (X − A) · (X − B) = 0
+      </div>
+      <div class="eq-block ${step === 1 ? 'active' : ''}">
+        <span class="hl-g">S<sub>2</sub>:</span> (X − B) · (X − C) = 0<br/>
+        <span class="hl-e">S<sub>3</sub>:</span> (X − C) · (X − A) = 0
+      </div>
+      <div class="eq-block ${step === 2 ? 'active' : ''}">
+        Subtract S<sub>1</sub> − S<sub>2</sub> = 0:<br/>
+        (X − A)·(X − B) − (X − B)·(X − C) = 0
+      </div>
+      <div class="eq-block ${step === 3 ? 'active' : ''}">
+        Factor <span class="hl-c">(X − B)</span>:<br/>
+        <span class="hl-m">(X − B) · (C − A) = 0</span>
+      </div>
+      <div class="eq-block ${step >= 4 ? 'gold' : ''}">
+        Line through B ⟂ AC ⇒ <strong>Altitude from B</strong>
+        <span class="eq-note">By symmetry, all 3 radical axes are the 3 altitudes ⇒ Radical Centre ≡ Orthocentre.</span>
+      </div>
+    `);
+
+    showFullTriangle(g, 0.95);
+    showSideExtensionsIfObtuse(g, 0.35);
+
+    // Highlight circles & altitude corresponding to the proof step
+    updateMathCircle(objs.circleAB, g.O1, g.r1, 1, step <= 2 ? 0.85 : 0.3, 0.06);
+    updateMathCircle(objs.circleBC, g.O2, g.r2, 1, step >= 1 && step <= 2 ? 0.85 : 0.3, 0.06);
+    updateMathCircle(objs.circleCA, g.O3, g.r3, 1, step === 1 ? 0.75 : 0.22, 0.04);
+
+    const [a1, a2] = getExtendedEndpoints(g.A, g.D, 6.2);
+    const [b1, b2] = getExtendedEndpoints(g.B, g.E, 6.2);
+    const [c1, c2] = getExtendedEndpoints(g.C, g.F, 6.2);
+    updateSegment(objs.radAP, a1, a2, Z.RAD_AXIS, 1, step >= 4 ? 0.55 : 0.2, COLORS.rad);
+    updateSegment(objs.radBP, b1, b2, Z.RAD_AXIS, 1, step >= 2 ? 0.95 : 0.25, COLORS.rad);
+    updateSegment(objs.radCP, c1, c2, Z.RAD_AXIS, 1, step >= 4 ? 0.55 : 0.2, COLORS.rad);
+
+    const endB = vDist(g.B, g.P) > vDist(g.B, g.E) ? g.P : g.E;
+    updateSegment(objs.altB, g.B, endB, Z.ALTITUDE, 1, step >= 3 ? 1.0 : 0.25, COLORS.alt);
+    if (step >= 4) {
+      const endA = vDist(g.A, g.P) > vDist(g.A, g.D) ? g.P : g.D;
+      const endC = vDist(g.C, g.P) > vDist(g.C, g.F) ? g.P : g.F;
+      updateSegment(objs.altA, g.A, endA, Z.ALTITUDE, 1, 0.85, COLORS.alt);
+      updateSegment(objs.altC, g.C, endC, Z.ALTITUDE, 1, 0.85, COLORS.alt);
+    }
+
+    updateRightAngleMarker(objs.perpE, g.E, g.B, g.A, Z.PERP, 0.28, step >= 3 ? 1 : 0.3, 0xf9a8d4);
+    updateRightAngleMarker(objs.perpD, g.D, g.A, g.C, Z.PERP, 0.26, step >= 4 ? 0.9 : 0, 0xf9a8d4);
+    updateRightAngleMarker(objs.perpF, g.F, g.C, g.B, Z.PERP, 0.26, step >= 4 ? 0.9 : 0, 0xf9a8d4);
+
+    updateGlowPoint(objs.ptP, g.P, Z.POINTS + 0.015, 1.1, 1, clockTime);
+    placeLabel(labels.P, g.P, Z.POINTS, 1, 20, -20);
+    pGlowLight.position.set(g.P.x, g.P.y, 0.8);
+    pGlowLight.intensity = 1.9;
+
+    // Slight shift left so geometry balances the side proof panel
+    camTargetPos.set(g.centroid.x + 1.0, g.centroid.y - 0.5, 14.2);
+    camTargetLook.set(g.centroid.x + 1.0, g.centroid.y, 0);
+  }
+
+  // SCENE 9 — Interactive Exploration Laboratory
+  function updateScene9(t, g) {
+    const statusSub = g.triType === 'OBTUSE'
+      ? 'Obtuse △: P lies OUTSIDE the triangle (Pow > 0)'
+      : g.triType === 'RIGHT 90°'
+        ? 'Right △: P coincides with the 90° vertex (Pow = 0)'
+        : 'Acute △: P lies INSIDE the triangle (Pow < 0)';
+
+    setCaption('Interactive Geometry Lab', statusSub, false);
+    setEquationsHTML('INTERACTIVE PROOF', `
+      <div class="eq-block gold"><strong>P = Radical Centre = Orthocentre</strong>
+        <span class="eq-note">${g.triType} triangle · drag A, B, or C freely</span>
+      </div>
+      <div class="eq-block">(X − A)·(X − B) = 0 &nbsp;|&nbsp; (X − B)·(X − C) = 0<br/>
+        ⇒ <span class="hl-m">(X − B)·(C − A) = 0</span> (Altitude from B)
+      </div>
+    `);
+
+    showFullTriangle(g, 1.0);
+    showSideExtensionsIfObtuse(g, 0.5);
+
+    if (state.toggles.circles) {
+      updateMathCircle(objs.circleAB, g.O1, g.r1, 1, 0.72, 0.07);
+      updateMathCircle(objs.circleBC, g.O2, g.r2, 1, 0.72, 0.07);
+      updateMathCircle(objs.circleCA, g.O3, g.r3, 1, 0.72, 0.07);
+      updateGlowPoint(objs.ptO1, g.O1, Z.POINTS, 0.8, 0.85);
+      updateGlowPoint(objs.ptO2, g.O2, Z.POINTS, 0.8, 0.85);
+      updateGlowPoint(objs.ptO3, g.O3, Z.POINTS, 0.8, 0.85);
+      placeLabel(labels.O1, g.O1, Z.POINTS, 0.85, -16, -14);
+      placeLabel(labels.O2, g.O2, Z.POINTS, 0.85, 0, 18);
+      placeLabel(labels.O3, g.O3, Z.POINTS, 0.85, 16, -14);
+    }
+
+    if (state.toggles.radAxes && !g.degenerate) {
+      const [a1, a2] = getExtendedEndpoints(g.A, g.D, 8.0);
+      const [b1, b2] = getExtendedEndpoints(g.B, g.E, 8.0);
+      const [c1, c2] = getExtendedEndpoints(g.C, g.F, 8.0);
+      updateSegment(objs.radAP, a1, a2, Z.RAD_AXIS, 1, 0.78, COLORS.rad);
+      updateSegment(objs.radBP, b1, b2, Z.RAD_AXIS, 1, 0.78, COLORS.rad);
+      updateSegment(objs.radCP, c1, c2, Z.RAD_AXIS, 1, 0.78, COLORS.rad);
+    }
+
+    if (state.toggles.altitudes && !g.degenerate) {
+      const drawFullAlt = (mesh, v, foot) => {
+        // Draw segment covering v, foot, and P cleanly
+        const pts = [v, foot, g.P];
+        let maxD = -1, pStart = v, pEnd = foot;
+        for (let i = 0; i < 3; i++) {
+          for (let j = i + 1; j < 3; j++) {
+            const d = vDist(pts[i], pts[j]);
+            if (d > maxD) { maxD = d; pStart = pts[i]; pEnd = pts[j]; }
+          }
+        }
+        updateSegment(mesh, pStart, pEnd, Z.ALTITUDE, 1, 0.96, COLORS.alt);
+      };
+      drawFullAlt(objs.altA, g.A, g.D);
+      drawFullAlt(objs.altB, g.B, g.E);
+      drawFullAlt(objs.altC, g.C, g.F);
+
+      updateGlowPoint(objs.ptD, g.D, Z.POINTS, 0.85, 0.9);
+      updateGlowPoint(objs.ptE, g.E, Z.POINTS, 0.85, 0.9);
+      updateGlowPoint(objs.ptF, g.F, Z.POINTS, 0.85, 0.9);
+      placeLabel(labels.D, g.D, Z.POINTS, 0.85, 14, 16);
+      placeLabel(labels.E, g.E, Z.POINTS, 0.85, 16, -12);
+      placeLabel(labels.F, g.F, Z.POINTS, 0.85, -16, -12);
+    }
+
+    if (state.toggles.perpMarkers && !g.degenerate) {
+      const refA = vDist(g.A, g.D) > 0.05 ? g.A : g.P;
+      const refB = vDist(g.B, g.E) > 0.05 ? g.B : g.P;
+      const refC = vDist(g.C, g.F) > 0.05 ? g.C : g.P;
+      updateRightAngleMarker(objs.perpD, g.D, refA, g.C, Z.PERP, 0.26, 0.95, 0xf9a8d4);
+      updateRightAngleMarker(objs.perpE, g.E, refB, g.A, Z.PERP, 0.26, 0.95, 0xf9a8d4);
+      updateRightAngleMarker(objs.perpF, g.F, refC, g.B, Z.PERP, 0.26, 0.95, 0xf9a8d4);
+    }
+
+    if (!g.degenerate) {
+      const pulse = 1.05 + 0.1 * Math.sin(clockTime * 3.5);
+      updateGlowPoint(objs.ptP, g.P, Z.POINTS + 0.02, pulse, 1, clockTime);
+      placeLabel(labels.P, g.P, Z.POINTS, 1, 20, -20);
+      pGlowLight.position.set(g.P.x, g.P.y, 0.8);
+      pGlowLight.intensity = 2.1;
+    }
+
+    // Clean top-down framing with optional user zoom/tilt
+    const dist = 14.5 * state.userCamOffset.zoom;
+    const th = state.userCamOffset.theta;
+    const ph = state.userCamOffset.phi;
+    camTargetPos.set(
+      0.7 + dist * Math.sin(th) * Math.cos(ph),
+      -0.2 + dist * Math.sin(ph),
+      dist * Math.cos(th) * Math.cos(ph)
+    );
+    camTargetLook.set(0.7, -0.1, 0);
+  }
+
+  const sceneUpdaters = [
+    updateScene1, updateScene2, updateScene3,
+    updateScene4, updateScene5, updateScene6,
+    updateScene7, updateScene8, updateScene9
+  ];
+
+  /* =========================================================================
+     10. UI TIMELINE, SIDE PANEL & EVENT BINDINGS
+     ========================================================================= */
+  const trackEl = document.getElementById('scenes-track');
+  const segEls = [];
+  SCENES.forEach((sc, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'scene-seg';
+    btn.title = sc.name;
+    btn.innerHTML = `<div class="fill"></div><span class="seg-text"><span class="seg-label-full">${sc.short}</span><span class="seg-label-num">${sc.id}</span></span>`;
+    btn.addEventListener('click', () => goToScene(idx));
+    trackEl.appendChild(btn);
+    segEls.push(btn);
+  });
+
+  function updatePlayButtonUI() {
+    document.getElementById('icon-pause').style.display = state.isPlaying ? 'block' : 'none';
+    document.getElementById('icon-play').style.display = state.isPlaying ? 'none' : 'block';
+  }
+
+  function updateTimelineUI() {
+    const sc = SCENES[state.sceneIndex];
+    document.getElementById('scene-badge').textContent = `SCENE ${sc.id} / ${SCENES.length}`;
+    document.getElementById('time-readout').textContent = `${sc.id} / ${SCENES.length}`;
+    const frac = sc.id === 9 ? 1 : clamp01(state.sceneTime / sc.duration);
+
+    segEls.forEach((el, idx) => {
+      el.classList.toggle('active', idx === state.sceneIndex);
+      el.classList.toggle('done', idx < state.sceneIndex);
+      const fill = el.querySelector('.fill');
+      if (idx < state.sceneIndex) fill.style.width = '100%';
+      else if (idx === state.sceneIndex) fill.style.width = (frac * 100).toFixed(1) + '%';
+      else fill.style.width = '0%';
+    });
+
+    // Show/hide equations card based on toggle
+    document.getElementById('equations-card').style.display = state.toggles.equations ? 'block' : 'none';
+    // Show live metrics prominently from Scene 6 onward (or whenever dragging)
+    document.getElementById('metrics-card').style.display = state.sceneIndex >= 5 ? 'block' : 'none';
+    // Controls card visible in Scene 9 (and accessible anytime user wants)
+    document.getElementById('controls-card').style.display = state.sceneIndex === 8 ? 'block' : 'none';
+  }
+
+  function updateLiveMetrics(g) {
+    document.getElementById('tri-type-tag').textContent = g.degenerate ? 'DEGENERATE' : g.triType;
+    document.getElementById('degenerate-warning').style.display = g.degenerate ? 'block' : 'none';
+    if (g.degenerate) {
+      document.getElementById('val-pow1').textContent = '—';
+      document.getElementById('val-pow2').textContent = '—';
+      document.getElementById('val-pow3').textContent = '—';
+      document.getElementById('val-pcoords').textContent = 'Collinear';
+      document.getElementById('pow-status-tag').textContent = 'SINGULAR';
+      return;
+    }
+    const fmt = v => (Math.abs(v) < 0.005 ? '0.00' : v.toFixed(2));
+    document.getElementById('val-pow1').textContent = fmt(g.pow1);
+    document.getElementById('val-pow2').textContent = fmt(g.pow2);
+    document.getElementById('val-pow3').textContent = fmt(g.pow3);
+    document.getElementById('val-pcoords').textContent = `(${fmt(g.P.x)}, ${fmt(g.P.y)})`;
+    document.getElementById('pow-status-tag').textContent = 'EQUAL ✓';
+  }
+
+  function goToScene(idx) {
+    state.sceneIndex = Math.max(0, Math.min(SCENES.length - 1, idx));
+    state.sceneTime = 0;
+    if (state.sceneIndex === 8) {
+      state.isPlaying = false;
+      updatePlayButtonUI();
+    }
+    updateTimelineUI();
+  }
+
+  function applyPreset(name) {
+    const p = PRESETS[name];
+    if (!p) return;
+    state.activePreset = name;
+    state.vertices.A.set(p.A.x, p.A.y);
+    state.vertices.B.set(p.B.x, p.B.y);
+    state.vertices.C.set(p.C.x, p.C.y);
+    state.userCamOffset = { theta: 0, phi: 0, zoom: 1.0 };
+    ['acute', 'obtuse', 'right'].forEach(k => {
+      document.getElementById('preset-' + k).classList.toggle('active', k === name);
+    });
+  }
+
+  // Control buttons
+  document.getElementById('btn-play').addEventListener('click', () => {
+    if (state.sceneIndex === 8) {
+      goToScene(0);
+      state.isPlaying = true;
+    } else {
+      state.isPlaying = !state.isPlaying;
+    }
+    updatePlayButtonUI();
+  });
+
+  document.getElementById('btn-prev').addEventListener('click', () => goToScene(state.sceneIndex - 1));
+  document.getElementById('btn-next').addEventListener('click', () => goToScene(state.sceneIndex + 1));
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    applyPreset('acute');
+    state.toggles = { circles: true, radAxes: true, altitudes: true, perpMarkers: true, equations: true };
+    document.getElementById('chk-circles').checked = true;
+    document.getElementById('chk-radaxes').checked = true;
+    document.getElementById('chk-altitudes').checked = true;
+    document.getElementById('chk-perp').checked = true;
+    document.getElementById('chk-equations').checked = true;
+    goToScene(0);
+    state.isPlaying = true;
+    updatePlayButtonUI();
+  });
+
+  document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+    state.panelOpen = !state.panelOpen;
+    document.getElementById('side-panel').classList.toggle('collapsed', !state.panelOpen);
+  });
+
+  document.getElementById('btn-fullscreen').addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+
+  // Presets & toggles
+  document.getElementById('preset-acute').addEventListener('click', () => applyPreset('acute'));
+  document.getElementById('preset-obtuse').addEventListener('click', () => applyPreset('obtuse'));
+  document.getElementById('preset-right').addEventListener('click', () => applyPreset('right'));
+
+  document.getElementById('chk-circles').addEventListener('change', e => { state.toggles.circles = e.target.checked; });
+  document.getElementById('chk-radaxes').addEventListener('change', e => { state.toggles.radAxes = e.target.checked; });
+  document.getElementById('chk-altitudes').addEventListener('change', e => { state.toggles.altitudes = e.target.checked; });
+  document.getElementById('chk-perp').addEventListener('change', e => { state.toggles.perpMarkers = e.target.checked; });
+  document.getElementById('chk-equations').addEventListener('change', e => {
+    state.toggles.equations = e.target.checked;
+    updateTimelineUI();
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      document.getElementById('btn-play').click();
+    } else if (e.code === 'ArrowRight') {
+      goToScene(state.sceneIndex + 1);
+    } else if (e.code === 'ArrowLeft') {
+      goToScene(state.sceneIndex - 1);
+    } else if (e.key === 'r' || e.key === 'R') {
+      document.getElementById('btn-reset').click();
+    }
+  });
+
+  /* =========================================================================
+     11. INTERACTIVE VERTEX DRAGGING & CAMERA ORBIT/ZOOM
+     ========================================================================= */
+  const raycaster = new THREE.Raycaster();
+  const mathPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const pointerNDC = new THREE.Vector2();
+  const hitPoint = new THREE.Vector3();
+
+  function getPlanePoint(clientX, clientY) {
+    pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+    pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointerNDC, camera);
+    const ok = raycaster.ray.intersectPlane(mathPlane, hitPoint);
+    return ok ? new THREE.Vector2(hitPoint.x, hitPoint.y) : null;
+  }
+
+  function findVertexNear(pt2D, threshold = 0.55) {
+    if (!pt2D) return null;
+    let best = null, bestD = threshold;
+    for (const k of ['A', 'B', 'C']) {
+      const d = vDist(pt2D, state.vertices[k]);
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    return best;
+  }
+
+  const domCanvas = renderer.domElement;
+
+  domCanvas.addEventListener('pointerdown', e => {
+    const pt = getPlanePoint(e.clientX, e.clientY);
+    const hitV = findVertexNear(pt, 0.62);
+    if (hitV && e.button === 0) {
+      state.draggingVertex = hitV;
+      container.classList.add('dragging');
+      domCanvas.setPointerCapture(e.pointerId);
+      // Clear preset highlight when manually dragged
+      ['acute', 'obtuse', 'right'].forEach(k => document.getElementById('preset-' + k).classList.remove('active'));
+    } else if (state.sceneIndex === 8) {
+      state.isOrbiting = true;
+      state.orbitStart = { x: e.clientX, y: e.clientY };
+      container.classList.add('dragging');
+      domCanvas.setPointerCapture(e.pointerId);
+    }
+  });
+
+  domCanvas.addEventListener('pointermove', e => {
+    const pt = getPlanePoint(e.clientX, e.clientY);
+    if (state.draggingVertex && pt) {
+      // Keep vertices within sensible lab bounds
+      const cx = Math.max(-7.5, Math.min(7.5, pt.x));
+      const cy = Math.max(-4.8, Math.min(4.8, pt.y));
+      state.vertices[state.draggingVertex].set(cx, cy);
+      return;
+    }
+    if (state.isOrbiting) {
+      const dx = (e.clientX - state.orbitStart.x) * 0.005;
+      const dy = (e.clientY - state.orbitStart.y) * 0.005;
+      state.orbitStart = { x: e.clientX, y: e.clientY };
+      state.userCamOffset.theta = Math.max(-0.55, Math.min(0.55, state.userCamOffset.theta - dx));
+      state.userCamOffset.phi = Math.max(-0.55, Math.min(0.55, state.userCamOffset.phi + dy));
+      return;
+    }
+    const hoverV = findVertexNear(pt, 0.58);
+    state.hoveredVertex = hoverV;
+    container.classList.toggle('hover-vertex', hoverV !== null);
+  });
+
+  function endPointer(e) {
+    state.draggingVertex = null;
+    state.isOrbiting = false;
+    container.classList.remove('dragging');
+    try { domCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+
+  domCanvas.addEventListener('pointerup', endPointer);
+  domCanvas.addEventListener('pointercancel', endPointer);
+
+  domCanvas.addEventListener('wheel', e => {
+    if (state.sceneIndex === 8) {
+      e.preventDefault();
+      state.userCamOffset.zoom = Math.max(0.65, Math.min(1.8, state.userCamOffset.zoom + e.deltaY * 0.0008));
+    }
+  }, { passive: false });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  /* =========================================================================
+     12. MAIN ANIMATION LOOP
+     ========================================================================= */
+  let lastTimestamp = performance.now();
+  let clockTime = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTimestamp) * 0.001);
+    lastTimestamp = now;
+    clockTime += dt;
+
+    // Advance scene timeline if playing
+    if (state.isPlaying && state.sceneIndex < 8) {
+      state.sceneTime += dt;
+      const dur = SCENES[state.sceneIndex].duration;
+      if (state.sceneTime >= dur) {
+        state.sceneIndex++;
+        state.sceneTime = 0;
+        if (state.sceneIndex === 8) {
+          state.isPlaying = false;
+          updatePlayButtonUI();
+        }
+      }
+    }
+
+    // Recompute exact geometry from live vertex coordinates
+    const g = computeTriangleGeometry(state.vertices.A, state.vertices.B, state.vertices.C);
+    state.geom = g;
+
+    // Reset & render active scene
+    resetAllVisuals();
+    const scDur = SCENES[state.sceneIndex].duration;
+    const normT = state.sceneIndex === 8 ? 1 : clamp01(state.sceneTime / scDur);
+    sceneUpdaters[state.sceneIndex](normT, g);
+
+    // Smooth camera damping
+    const lerpAlpha = 1 - Math.exp(-4.5 * dt);
+    camera.position.lerp(camTargetPos, lerpAlpha);
+    camCurrentLook.lerp(camTargetLook, lerpAlpha);
+    camera.lookAt(camCurrentLook);
+
+    updateTimelineUI();
+    updateLiveMetrics(g);
+
+    renderer.render(scene, camera);
+  }
+
+  // Initialize & start
+  updatePlayButtonUI();
+  updateTimelineUI();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
