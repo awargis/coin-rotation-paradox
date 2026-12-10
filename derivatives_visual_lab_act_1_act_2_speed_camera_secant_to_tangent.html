@@ -1,0 +1,2388 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Derivatives Visual Lab — Act 1 + Act 2: Speed-Camera ↔ Secant-to-Tangent</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-obsidian: #060913;
+      --bg-slate: #0f172a;
+      --cyan: #22d3ee;
+      --gold: #fbbf24;
+      --rose: #fb7185;
+      --emerald: #34d399;
+      --violet: #a78bfa;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-obsidian);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Smartboard XL Mode */
+    body.xl-mode .xl-text { font-size: 1.125rem !important; }
+    body.xl-mode .xl-kpi { font-size: 1.75rem !important; }
+    body.xl-mode .xl-label { font-size: 0.875rem !important; }
+
+    /* Custom Range Sliders */
+    input[type="range"].cyber-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: linear-gradient(90deg, rgba(34,211,238,0.28), rgba(251,191,36,0.28));
+      height: 8px;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #22d3ee;
+      border: 3px solid #060913;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.9);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"].cyber-slider.gold-slider::-webkit-slider-thumb {
+      background: #fbbf24;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.9);
+    }
+
+    /* Stage Container & Fullscreen Theater Mode */
+    #stage-wrapper {
+      position: relative;
+      background: radial-gradient(circle at 50% 0%, #0f1b33 0%, #060913 78%);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 20px 60px -15px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      transition: border-radius 0.2s ease;
+    }
+
+    body.theater-fullscreen {
+      overflow: hidden !important;
+    }
+    body.theater-fullscreen header,
+    body.theater-fullscreen #below-stage-panel {
+      display: none !important;
+    }
+    body.theater-fullscreen main {
+      padding: 0 !important;
+      max-width: none !important;
+      margin: 0 !important;
+    }
+    body.theater-fullscreen #stage-wrapper {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      border-radius: 0 !important;
+      border: none !important;
+      z-index: 40;
+    }
+    body.theater-fullscreen #main-canvas {
+      height: 100vh !important;
+    }
+
+    /* Ink & Laser Overlays */
+    #ink-canvas, #laser-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      touch-action: none;
+    }
+    #ink-canvas { z-index: 60; }
+    #laser-canvas { z-index: 61; }
+    body.ink-active #ink-canvas {
+      pointer-events: auto;
+      cursor: crosshair;
+    }
+    body.eraser-active #ink-canvas {
+      pointer-events: auto;
+      cursor: none;
+    }
+    body.laser-active #laser-canvas {
+      pointer-events: auto;
+      cursor: none;
+    }
+
+    /* Eraser visual ring */
+    #eraser-cursor {
+      position: fixed;
+      pointer-events: none;
+      z-index: 75;
+      border-radius: 50%;
+      border: 2px solid #fb7185;
+      background: rgba(251, 113, 133, 0.14);
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.65);
+      transform: translate(-50%, -50%);
+      display: none;
+    }
+
+    /* Right-Edge Smartboard Dock */
+    #smartboard-ink-dock {
+      position: fixed;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 80;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    .dock-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #cbd5e1;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+    .dock-btn.active-cursor {
+      background: rgba(56, 189, 248, 0.2);
+      color: #22d3ee;
+      box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.5);
+    }
+    .dock-btn.active-pen {
+      background: rgba(251, 191, 36, 0.2);
+      color: #fbbf24;
+      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+    }
+    .dock-btn.active-eraser {
+      background: rgba(251, 113, 133, 0.22);
+      color: #fb7185;
+      box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.55);
+    }
+    .dock-btn.active-laser {
+      background: rgba(244, 63, 94, 0.25);
+      color: #ff2e5b;
+      box-shadow: inset 0 0 0 1px rgba(255, 46, 91, 0.65);
+    }
+
+    /* Fullscreen Bottom Floating Dock */
+    #fs-control-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      display: none;
+      background: rgba(6, 9, 19, 0.88);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+    }
+    body.theater-fullscreen #fs-control-dock {
+      display: flex;
+    }
+    #fs-control-dock.collapsed #fs-dock-body {
+      display: none;
+    }
+
+    /* Tab pills */
+    .stage-tab {
+      transition: all 0.18s ease;
+    }
+    .stage-tab.active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(14, 165, 233, 0.14));
+      color: #22d3ee;
+      border-color: rgba(34, 211, 238, 0.55);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.18);
+    }
+
+    /* Subtle pulse for alert badge */
+    @keyframes paradoxPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 113, 133, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(251, 113, 133, 0); }
+    }
+    .paradox-pulse {
+      animation: paradoxPulse 1.5s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Full-Viewport Zero-Lag Ink & Laser Canvases -->
+  <canvas id="ink-canvas"></canvas>
+  <canvas id="laser-canvas"></canvas>
+  <div id="eraser-cursor"></div>
+
+  <!-- Top Command Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#060913]/90 backdrop-blur-md pr-16 sm:pr-20">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/25">
+          <i data-lucide="gauge" class="w-5 h-5 text-slate-950 stroke-[2.5]"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">DERIVATIVES LAB</h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">ACT 1 + ACT 2 · LIVE SYNC</span>
+          </div>
+          <p id="header-subtitle" class="text-[11px] text-slate-400 font-medium">Speed-Camera ↔ Secant-to-Tangent · ds/dt = lim(Δt→0) Δs/Δt = tan θ</p>
+        </div>
+      </div>
+
+      <!-- Stage Tabs -->
+      <nav class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800" aria-label="Lab Stages">
+        <button id="tab-highway" class="stage-tab active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border border-transparent flex items-center gap-1.5" data-stage="highway">
+          <i data-lucide="columns-2" class="w-3.5 h-3.5"></i>
+          <span>1. Act 1 + 2 Sync</span>
+        </button>
+        <button id="tab-graph" class="stage-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 border border-transparent hover:text-white flex items-center gap-1.5" data-stage="graph">
+          <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+          <span>2. Graph Focus</span>
+        </button>
+        <button id="tab-microscope" class="stage-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 border border-transparent hover:text-white flex items-center gap-1.5" data-stage="microscope">
+          <i data-lucide="search" class="w-3.5 h-3.5"></i>
+          <span>3. 1000× Zoom</span>
+        </button>
+      </nav>
+
+      <!-- Classroom Toggles -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-lang" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 transition flex items-center gap-1.5" title="Switch Hinglish / English">
+          <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+          <span id="lang-label">Hinglish Guru: ON</span>
+        </button>
+        <button id="btn-xl" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800/90 text-slate-300 border border-slate-700 hover:text-white transition flex items-center gap-1.5" title="150-Student Smartboard XL Font">
+          <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+          <span>XL</span>
+        </button>
+        <button id="btn-fullscreen" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/40 hover:bg-cyan-500/25 transition flex items-center gap-1.5" title="Theater Fullscreen (F)">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Fullscreen</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-5 py-3 pr-16 sm:pr-20 space-y-3">
+
+    <!-- Interactive Hyper-Realistic Canvas Stage -->
+    <section id="stage-wrapper" class="rounded-2xl w-full">
+      <canvas id="main-canvas" class="block w-full h-[470px] sm:h-[530px] lg:h-[570px]"></canvas>
+
+      <!-- Minimal Floating Top-Left Curve Selector Pill -->
+      <div id="curve-pill-bar" class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 bg-[#060913]/85 backdrop-blur-md p-1 rounded-xl border border-slate-700/70">
+        <button class="curve-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50" data-curve="quad">s(t) = 4t²</button>
+        <button class="curve-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 border border-transparent hover:text-white" data-curve="cubic">s(t) = t³</button>
+        <button class="curve-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 border border-transparent hover:text-white" data-curve="brake">s(t) = 30t − 2t²</button>
+      </div>
+
+      <!-- Minimal Floating Top-Right Status Pill (for Paradox / Lock-On) -->
+      <div id="stage-status-badge" class="absolute top-3 right-3 z-10 px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wide bg-[#060913]/85 backdrop-blur-md border border-cyan-500/35 text-cyan-300 font-mono-num">
+        Δt = 1.50 s · SECANT = 30.00
+      </div>
+    </section>
+
+    <!-- Below-Stage Classroom Control Deck & Readouts -->
+    <section id="below-stage-panel" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+      <!-- Left: Primary Interactive Controls (7 cols) -->
+      <div class="lg:col-span-7 rounded-2xl bg-[#0f172a]/90 border border-slate-800 p-3.5 sm:p-4 space-y-3">
+        <!-- Action Buttons Row -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-drive" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition shadow-lg shadow-cyan-500/20 flex items-center gap-1.5">
+            <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+            <span id="btn-drive-text">Launch Car + Graph</span>
+          </button>
+
+          <button id="btn-pinch" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-400/45 hover:bg-amber-500/30 transition flex items-center gap-1.5">
+            <i data-lucide="minimize-2" class="w-4 h-4"></i>
+            <span id="btn-pinch-text">Auto-Pinch Δt → 0</span>
+          </button>
+
+          <button id="btn-freeze" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-500/20 text-rose-300 border border-rose-400/45 hover:bg-rose-500/30 transition flex items-center gap-1.5">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span id="btn-freeze-text">Freeze Photo (Δt = 0)</span>
+          </button>
+
+          <button id="btn-tangent-toggle" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:text-amber-300 hover:border-amber-400/40 transition flex items-center gap-1.5">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+            <span id="btn-tangent-text">Tangent & Speedo: ON</span>
+          </button>
+        </div>
+
+        <!-- Primary Slider: Gate Separation Δt (Stages 1 & 2) OR Optical Zoom (Stage 3) -->
+        <div id="dt-slider-group" class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span id="dt-slider-label" class="text-slate-300 xl-label">Pinch Gate B → A &amp; Point Q → P (<span class="text-cyan-400 font-mono-num">Δt</span>)</span>
+            <span id="dt-slider-readout" class="text-cyan-300 font-mono-num text-sm">Δt = 1.50 s</span>
+          </div>
+          <input id="dt-slider" type="range" min="0" max="1000" value="880" class="cyber-slider w-full" />
+          <!-- Quick Precision Preset Pills -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-[11px] font-semibold text-slate-500 mr-1">Jump Δt:</span>
+            <button class="dt-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700" data-dt="2.0">2.0 s</button>
+            <button class="dt-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700" data-dt="1.0">1.0 s</button>
+            <button class="dt-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700" data-dt="0.5">0.5 s</button>
+            <button class="dt-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700" data-dt="0.1">0.1 s</button>
+            <button class="dt-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700" data-dt="0.01">0.01 s</button>
+            <button class="dt-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-amber-500/15 text-amber-300 hover:bg-amber-500/30 border border-amber-400/40" data-dt="0.001">0.001 s</button>
+            <button class="dt-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-rose-500/15 text-rose-300 hover:bg-rose-500/30 border border-rose-400/40" data-dt="0">0 (Trap!)</button>
+          </div>
+        </div>
+
+        <!-- Stage 3 Zoom Slider (hidden in Stages 1 & 2) -->
+        <div id="zoom-slider-group" class="hidden space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="text-slate-300 xl-label">Optical Microscope Magnification at <span class="text-amber-300 font-mono-num">t = 3.0 s</span></span>
+            <span id="zoom-slider-readout" class="text-amber-300 font-mono-num text-sm">1×</span>
+          </div>
+          <input id="zoom-slider" type="range" min="0" max="1000" value="0" class="cyber-slider gold-slider w-full" />
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <button id="btn-auto-zoom" class="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/45 hover:bg-amber-500/30 transition flex items-center gap-1.5">
+              <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+              <span>Auto-Zoom 1× → 1000×</span>
+            </button>
+            <button class="zoom-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:text-amber-300 border border-slate-700" data-zoom="1">1×</button>
+            <button class="zoom-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:text-amber-300 border border-slate-700" data-zoom="25">25×</button>
+            <button class="zoom-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:text-amber-300 border border-slate-700" data-zoom="200">200×</button>
+            <button class="zoom-preset px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-amber-500/15 text-amber-300 border border-amber-400/40" data-zoom="1000">1000×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Calculus Telemetry & Guru Cue (5 cols) -->
+      <div class="lg:col-span-5 rounded-2xl bg-[#0f172a]/90 border border-slate-800 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+        <!-- 3 Compact Metric Cards -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-xl bg-[#060913]/90 border border-slate-800 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 xl-label">Secant Δs/Δt</div>
+            <div id="kpi-avg" class="text-lg sm:text-xl font-black text-cyan-300 font-mono-num xl-kpi mt-0.5">30.00</div>
+            <div class="text-[10px] text-slate-500 font-semibold">Avg / tan α</div>
+          </div>
+
+          <div class="rounded-xl bg-[#060913]/90 border border-amber-500/30 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300/90 xl-label">Tangent ds/dt</div>
+            <div id="kpi-inst" class="text-lg sm:text-xl font-black text-amber-300 font-mono-num xl-kpi mt-0.5">24.00</div>
+            <div class="text-[10px] text-amber-400/70 font-semibold">f′(3) = tan θ</div>
+          </div>
+
+          <div class="rounded-xl bg-[#060913]/90 border border-slate-800 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 xl-label">Slope Gap</div>
+            <div id="kpi-err" class="text-lg sm:text-xl font-black text-emerald-300 font-mono-num xl-kpi mt-0.5">+6.000</div>
+            <div id="kpi-err-sub" class="text-[10px] text-slate-500 font-semibold">m/s diff</div>
+          </div>
+        </div>
+
+        <!-- Compact 1-Line Guru Cue -->
+        <div class="rounded-xl bg-gradient-to-r from-cyan-950/50 via-slate-900/90 to-amber-950/30 border border-cyan-500/25 px-3 py-2.5 flex items-start gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-amber-400/15 border border-amber-400/40 flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+          </div>
+          <p id="guru-cue" class="text-xs sm:text-sm text-slate-200 leading-snug font-medium xl-text">
+            Left me Gate B → A lao, aur Right me dekho Point Q → P aate hi Cyan Secant rotate hokar Golden Tangent (tan θ = 24) par lock ho jayegi!
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fullscreen Floating Bottom Control Dock -->
+  <div id="fs-control-dock" class="rounded-2xl px-3 py-2 items-center gap-2.5 max-w-[94vw]">
+    <button id="fs-toggle-collapse" class="p-1.5 rounded-lg bg-slate-800/90 text-slate-300 hover:text-white" title="Collapse/Expand Controls">
+      <i data-lucide="chevron-down" class="w-4 h-4"></i>
+    </button>
+    <div id="fs-dock-body" class="flex flex-wrap items-center gap-2">
+      <button id="fs-btn-drive" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 flex items-center gap-1">
+        <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i><span>Launch</span>
+      </button>
+      <button id="fs-btn-pinch" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-amber-500/30 flex items-center gap-1">
+        <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i><span>Pinch Δt→0</span>
+      </button>
+      <button id="fs-btn-freeze" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40 hover:bg-rose-500/30 flex items-center gap-1">
+        <i data-lucide="camera" class="w-3.5 h-3.5"></i><span>Freeze 0/0</span>
+      </button>
+      <div class="flex items-center gap-2 px-2">
+        <span id="fs-slider-tag" class="text-[11px] font-mono-num font-bold text-cyan-300">Δt</span>
+        <input id="fs-slider" type="range" min="0" max="1000" value="880" class="cyber-slider w-28 sm:w-40" />
+      </div>
+      <div class="flex items-center gap-1 border-l border-slate-700 pl-2">
+        <button class="fs-stage-btn px-2 py-1 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300" data-stage="highway">1+2</button>
+        <button class="fs-stage-btn px-2 py-1 rounded-md text-[11px] font-bold text-slate-400 hover:text-white" data-stage="graph">Graph</button>
+        <button class="fs-stage-btn px-2 py-1 rounded-md text-[11px] font-bold text-slate-400 hover:text-white" data-stage="microscope">Zoom</button>
+      </div>
+      <button id="fs-btn-exit" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 flex items-center gap-1">
+        <i data-lucide="minimize" class="w-3.5 h-3.5"></i><span>Exit (Esc)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Right-Edge O(1) Zero-Lag Smartboard Ink Dock -->
+  <aside id="smartboard-ink-dock" class="rounded-2xl p-1.5 flex flex-col items-center gap-1.5" aria-label="Smartboard Stylus Tools">
+    <button id="tool-cursor" class="dock-btn active-cursor" title="Interact / Cursor (V)">
+      <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
+    </button>
+    <button id="tool-pen" class="dock-btn" title="Smooth Stylus Pen (P)">
+      <i data-lucide="pen-tool" class="w-4 h-4"></i>
+    </button>
+    <button id="tool-eraser" class="dock-btn" title="Smooth Eraser (E)">
+      <i data-lucide="eraser" class="w-4 h-4"></i>
+    </button>
+    <button id="tool-laser" class="dock-btn" title="Glowing Laser Pointer (L)">
+      <i data-lucide="sparkles" class="w-4 h-4"></i>
+    </button>
+
+    <!-- Pen Color Swatches -->
+    <div id="pen-palette" class="flex flex-col items-center gap-1.5 py-1 border-y border-slate-700/70">
+      <button class="ink-color w-5 h-5 rounded-full bg-[#fbbf24] ring-2 ring-white/90" data-color="#fbbf24" title="Gold"></button>
+      <button class="ink-color w-5 h-5 rounded-full bg-[#22d3ee]" data-color="#22d3ee" title="Cyan"></button>
+      <button class="ink-color w-5 h-5 rounded-full bg-[#fb7185]" data-color="#fb7185" title="Rose"></button>
+      <button class="ink-color w-5 h-5 rounded-full bg-[#34d399]" data-color="#34d399" title="Emerald"></button>
+      <button class="ink-color w-5 h-5 rounded-full bg-[#ffffff]" data-color="#ffffff" title="White"></button>
+      <button id="pen-width-btn" class="mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold bg-slate-800 text-slate-300 hover:text-white" title="Cycle Pen Width">3px</button>
+    </div>
+
+    <button id="tool-undo" class="dock-btn" title="Undo Stroke (Ctrl+Z)">
+      <i data-lucide="undo-2" class="w-4 h-4"></i>
+    </button>
+    <button id="tool-clear" class="dock-btn hover:!text-rose-400" title="Clear All Ink">
+      <i data-lucide="trash-2" class="w-4 h-4"></i>
+    </button>
+    <button id="tool-fs" class="dock-btn border-t border-slate-700/70 rounded-t-none pt-1" title="Fullscreen (F)">
+      <i data-lucide="maximize-2" class="w-4 h-4"></i>
+    </button>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. MATHEMATICAL MODELS (Exact, Zero-Drift Motion Profiles)
+      // =========================================================================
+      const T0 = 3.0; // Anchor Gate A / Point P time in seconds
+
+      const CURVES = {
+        quad: {
+          id: 'quad',
+          formula: 's(t) = 4t²',
+          derivFormula: 'ds/dt = 8t',
+          s: (t) => 4 * t * t,
+          v: (t) => 8 * t,
+          maxS: 105,
+          maxV: 44
+        },
+        cubic: {
+          id: 'cubic',
+          formula: 's(t) = t³',
+          derivFormula: 'ds/dt = 3t²',
+          s: (t) => t * t * t,
+          v: (t) => 3 * t * t,
+          maxS: 130,
+          maxV: 55
+        },
+        brake: {
+          id: 'brake',
+          formula: 's(t) = 30t − 2t²',
+          derivFormula: 'ds/dt = 30 − 4t',
+          s: (t) => 30 * t - 2 * t * t,
+          v: (t) => 30 - 4 * t,
+          maxS: 115,
+          maxV: 35
+        }
+      };
+
+      // =========================================================================
+      // 2. APPLICATION STATE
+      // =========================================================================
+      const state = {
+        stage: 'highway',       // 'highway' (Act 1+2 Merged!) | 'graph' (Full Graph) | 'microscope' (1000x)
+        curveKey: 'quad',
+        dt: 1.5,                // Gate / Secant separation in seconds [0, 2.0]
+        zoom: 1.0,              // Microscope zoom [1, 1000]
+        hinglish: true,
+        xlMode: false,
+        fullscreen: false,
+        showTrueSpeed: true,
+
+        // Live Car + Graph Telemetry Drive Simulation
+        driving: false,
+        carTime: T0,
+        gateAFlash: 0,
+        gateBFlash: 0,
+        shutterFlash: 0,
+
+        // Auto-Pinch Animation
+        autoPinching: false,
+        pinchStartDt: 2.0,
+        pinchProgress: 0,
+
+        // Auto-Zoom Animation
+        autoZooming: false,
+        zoomAnimProgress: 0,
+
+        // Speedometer needle spring smoothing
+        avgNeedleVal: 30.0,
+        trueNeedleVal: 24.0,
+
+        // Background animation timers
+        timeSec: 0,
+        roadPhase: 0,
+        wheelAngle: 0
+      };
+
+      function sliderToDt(val) {
+        const v = Number(val);
+        if (v <= 0) return 0;
+        const norm = v / 1000;
+        const dt = 0.001 * Math.pow(2000, norm);
+        return Math.min(2.0, Math.max(0.001, dt));
+      }
+
+      function dtToSlider(dt) {
+        if (dt <= 0) return 0;
+        const clamped = Math.min(2.0, Math.max(0.001, dt));
+        const norm = Math.log(clamped / 0.001) / Math.log(2000);
+        return Math.round(norm * 1000);
+      }
+
+      function sliderToZoom(val) {
+        const norm = Number(val) / 1000;
+        return Math.pow(1000, norm);
+      }
+
+      function zoomToSlider(z) {
+        const clamped = Math.min(1000, Math.max(1, z));
+        return Math.round((Math.log(clamped) / Math.log(1000)) * 1000);
+      }
+
+      function getMathMetrics() {
+        const c = CURVES[state.curveKey];
+        const s0 = c.s(T0);
+        const vInst = c.v(T0);
+        const dt = state.dt;
+        const isZero = dt <= 0.00001;
+        const s1 = c.s(T0 + dt);
+        const ds = s1 - s0;
+        const vAvg = isZero ? NaN : ds / dt;
+        const err = isZero ? NaN : vAvg - vInst;
+        return { c, s0, s1, ds, dt, vInst, vAvg, err, isZero };
+      }
+
+      // =========================================================================
+      // 3. DOM REFERENCES
+      // =========================================================================
+      const canvas = document.getElementById('main-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const elStatusBadge = document.getElementById('stage-status-badge');
+      const elDtSlider = document.getElementById('dt-slider');
+      const elDtReadout = document.getElementById('dt-slider-readout');
+      const elDtGroup = document.getElementById('dt-slider-group');
+      const elZoomGroup = document.getElementById('zoom-slider-group');
+      const elZoomSlider = document.getElementById('zoom-slider');
+      const elZoomReadout = document.getElementById('zoom-slider-readout');
+
+      const elKpiAvg = document.getElementById('kpi-avg');
+      const elKpiInst = document.getElementById('kpi-inst');
+      const elKpiErr = document.getElementById('kpi-err');
+      const elKpiErrSub = document.getElementById('kpi-err-sub');
+      const elGuruCue = document.getElementById('guru-cue');
+
+      const elFsSlider = document.getElementById('fs-slider');
+      const elFsSliderTag = document.getElementById('fs-slider-tag');
+
+      // =========================================================================
+      // 4. UI SYNCHRONIZATION & BILINGUAL GURU CUES
+      // =========================================================================
+      function formatDt(dt) {
+        if (dt <= 0) return '0.000 s';
+        if (dt >= 0.1) return dt.toFixed(2) + ' s';
+        if (dt >= 0.01) return dt.toFixed(3) + ' s';
+        return dt.toFixed(4) + ' s';
+      }
+
+      function updateUI() {
+        const m = getMathMetrics();
+
+        // Sync sliders
+        if (state.stage === 'microscope') {
+          elDtGroup.classList.add('hidden');
+          elZoomGroup.classList.remove('hidden');
+          elZoomSlider.value = zoomToSlider(state.zoom);
+          elZoomReadout.textContent = state.zoom >= 100 ? Math.round(state.zoom) + '×' : state.zoom.toFixed(1) + '×';
+          elFsSliderTag.textContent = 'Zoom';
+          elFsSlider.value = zoomToSlider(state.zoom);
+        } else {
+          elDtGroup.classList.remove('hidden');
+          elZoomGroup.classList.add('hidden');
+          elDtSlider.value = dtToSlider(state.dt);
+          elDtReadout.textContent = m.isZero ? 'Δt = 0 (FROZEN!)' : 'Δt = ' + formatDt(state.dt);
+          elFsSliderTag.textContent = 'Δt';
+          elFsSlider.value = dtToSlider(state.dt);
+        }
+
+        // KPI Readouts
+        elKpiInst.textContent = m.vInst.toFixed(2);
+        if (m.isZero) {
+          elKpiAvg.textContent = '0 / 0 !';
+          elKpiAvg.className = 'text-lg sm:text-xl font-black text-rose-400 font-mono-num xl-kpi mt-0.5';
+          elKpiErr.textContent = 'UNDEF';
+          elKpiErr.className = 'text-lg sm:text-xl font-black text-rose-400 font-mono-num xl-kpi mt-0.5';
+          elKpiErrSub.textContent = 'Paradox!';
+        } else {
+          elKpiAvg.textContent = m.vAvg.toFixed(2);
+          const locked = Math.abs(m.err) < 0.05;
+          elKpiAvg.className = 'text-lg sm:text-xl font-black font-mono-num xl-kpi mt-0.5 ' + (locked ? 'text-amber-300' : 'text-cyan-300');
+          elKpiErr.textContent = (m.err >= 0 ? '+' : '') + m.err.toFixed(3);
+          elKpiErr.className = 'text-lg sm:text-xl font-black font-mono-num xl-kpi mt-0.5 ' + (locked ? 'text-emerald-300' : 'text-slate-300');
+          elKpiErrSub.textContent = locked ? 'LOCKED!' : 'm/s diff';
+        }
+
+        // Top-right stage status badge
+        elStatusBadge.classList.remove('paradox-pulse', 'border-rose-500/60', 'text-rose-300', 'border-amber-400/60', 'text-amber-300', 'border-cyan-500/35', 'text-cyan-300');
+        if (state.stage === 'microscope') {
+          const zStr = state.zoom >= 100 ? Math.round(state.zoom) + '×' : state.zoom.toFixed(1) + '×';
+          elStatusBadge.textContent = `OPTICAL ZOOM ${zStr} · ${state.zoom > 150 ? 'LOCALLY STRAIGHT' : 'CURVED'}`;
+          elStatusBadge.classList.add(state.zoom > 150 ? 'border-amber-400/60' : 'border-cyan-500/35', state.zoom > 150 ? 'text-amber-300' : 'text-cyan-300');
+        } else if (m.isZero) {
+          elStatusBadge.textContent = 'FROZEN · Δs/Δt = 0/0 PARADOX';
+          elStatusBadge.classList.add('paradox-pulse', 'border-rose-500/60', 'text-rose-300');
+        } else if (Math.abs(m.err) < 0.05) {
+          elStatusBadge.textContent = `LOCKED · ds/dt = tan θ = ${m.vInst.toFixed(2)}`;
+          elStatusBadge.classList.add('border-amber-400/60', 'text-amber-300');
+        } else {
+          elStatusBadge.textContent = `Δt = ${formatDt(state.dt)} · SECANT = ${m.vAvg.toFixed(2)}`;
+          elStatusBadge.classList.add('border-cyan-500/35', 'text-cyan-300');
+        }
+
+        // Bilingual Guru Cue
+        if (state.stage === 'highway') {
+          if (m.isZero) {
+            elGuruCue.textContent = state.hinglish
+              ? 'Left me photo freeze (Δt = 0 → 0/0) aur Right me dekho 1 point P se infinite lines ghoom rahi hain! Direct zero nahi rakh sakte — Limit Δt → 0 chahiye.'
+              : 'Left: frozen photo gives 0/0. Right: a single point P allows infinitely many slopes! That is why instantaneous speed & tangent slope both need Limit Δt → 0.';
+          } else if (Math.abs(m.err) < 0.05) {
+            elGuruCue.textContent = state.hinglish
+              ? `Boom! Left me Speedometer (${m.vInst.toFixed(1)} m/s) lock hua aur Right me Cyan Secant exact Golden Tangent (tan θ = ${m.vInst.toFixed(1)}) ban gayi! Yahi Derivative hai.`
+              : `Locked! On the left, average speed hits the exact speedometer (${m.vInst.toFixed(1)} m/s); on the right, the Secant snaps onto the golden Tangent (tan θ = ${m.vInst.toFixed(1)}).`;
+          } else {
+            elGuruCue.textContent = state.hinglish
+              ? `Left me Gate B → A lao, aur Right me dekho Point Q → P aate hi Cyan Secant rotate hokar Golden Tangent (tan θ = ${m.vInst.toFixed(1)}) par lock ho jayegi!`
+              : `Pinch Gate B → A on the left and watch Point Q → P on the right: the cyan Secant slope (Δs/Δt) rotates smoothly onto the golden Tangent (tan θ = ${m.vInst.toFixed(1)}).`;
+          }
+        } else if (state.stage === 'graph') {
+          if (m.isZero) {
+            elGuruCue.textContent = state.hinglish
+              ? 'Point Q exact P par baith gaya toh 0/0! Ek point se unique line nahi banti — Secant ko Tangent banane ke liye Q → P (Δt → 0) zaroori hai.'
+              : 'When Q collapses onto P, Δs/Δt = 0/0! A unique tangent emerges only as the limiting position of the Secant as Q → P.';
+          } else if (Math.abs(m.err) < 0.05) {
+            elGuruCue.textContent = state.hinglish
+              ? `Secant Laser rotate hokar Golden Tangent par lock ho gayi! Slope tan(θ) = ${m.vInst.toFixed(2)} = f′(3) = Car ki exact speed.`
+              : `The cyan Secant has locked onto the golden Tangent! Slope tan(θ) = ${m.vInst.toFixed(2)} = f′(3) = instantaneous speed.`;
+          } else {
+            elGuruCue.textContent = state.hinglish
+              ? 'Cyan Secant line ka slope = Average Speed (Δs/Δt). Δt chhota karo aur dekho Secant kaise Golden Tangent ban jati hai!'
+              : 'The cyan Secant slope equals Average Speed (Δs/Δt). Shrink Δt to watch the Secant smoothly rotate into the golden Tangent.';
+          }
+        } else {
+          if (state.zoom > 150) {
+            elGuruCue.textContent = state.hinglish
+              ? '1000× zoom par curved graph bilkul STRAIGHT LINE ban gaya! Micro level par har smooth curve straight hota hai: ds = f′(t)·dt.'
+              : 'At extreme magnification, the curve flattens into a straight line! Locally, every differentiable curve is linear: ds = f′(t)·dt.';
+          } else {
+            elGuruCue.textContent = state.hinglish
+              ? 'Microscope ko 1× se 1000× zoom karo — dekho curve aur Golden Tangent ke beech ka gap kaise gayab ho jata hai!'
+              : 'Zoom the optical microscope from 1× to 1000× and watch the curved road flatten completely onto its golden tangent line.';
+          }
+        }
+
+        // Toggle labels
+        document.getElementById('lang-label').textContent = state.hinglish ? 'Hinglish Guru: ON' : 'English Mode';
+        document.getElementById('btn-tangent-text').textContent = state.showTrueSpeed ? 'Tangent & Speedo: ON' : 'Tangent & Speedo: OFF';
+      }
+
+      // =========================================================================
+      // 5. HIGH-DPI CANVAS RESIZING
+      // =========================================================================
+      let cw = 1000, ch = 530;
+      function resizeMainCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = Math.max(320, rect.width);
+        ch = Math.max(320, rect.height);
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeMainCanvas);
+
+      // =========================================================================
+      // 6. PROCEDURAL HYPER-REALISTIC RENDERING HELPERS
+      // =========================================================================
+      const STARS = Array.from({ length: 65 }, (_, i) => ({
+        x: ((i * 137.5) % 100) / 100,
+        y: ((i * 73.1) % 38) / 100,
+        r: 0.7 + (i % 3) * 0.45,
+        a: 0.25 + (i % 5) * 0.14
+      }));
+
+      const SKYLINE = Array.from({ length: 24 }, (_, i) => ({
+        x: i / 24,
+        w: 0.032 + (i % 4) * 0.01,
+        h: 0.06 + ((i * 29) % 14) * 0.011,
+        lit: i % 3 !== 0
+      }));
+
+      function drawRoundedRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+      }
+
+      // Draw Hyper-Realistic Sleek Obsidian-Cyan Sports Car (front bumper at xFront, tires resting on yRoad)
+      function drawSportsCar(c, xFront, yRoad, scale, options = {}) {
+        const {
+          ghost = false,
+          wheelRot = 0,
+          headlightAlpha = 1.0,
+          speedRatio = 0.6
+        } = options;
+
+        c.save();
+        c.translate(xFront, yRoad);
+        c.scale(scale, scale);
+
+        const len = 185;
+
+        // Wet Asphalt Reflection
+        if (!ghost) {
+          c.save();
+          const reflGrad = c.createLinearGradient(-len, 0, 20, 32);
+          reflGrad.addColorStop(0, 'rgba(251, 113, 133, 0.22)');
+          reflGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.18)');
+          reflGrad.addColorStop(1, 'rgba(224, 242, 254, 0.28)');
+          c.fillStyle = reflGrad;
+          c.beginPath();
+          c.ellipse(-len * 0.5, 10, len * 0.54, 14, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+
+        // Volumetric LED Headlight Cone
+        if (headlightAlpha > 0.05) {
+          c.save();
+          const beamLen = ghost ? 105 : 210;
+          const beamGrad = c.createLinearGradient(-4, -22, beamLen, -2);
+          if (ghost) {
+            beamGrad.addColorStop(0, `rgba(34, 211, 238, ${0.32 * headlightAlpha})`);
+            beamGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+          } else {
+            beamGrad.addColorStop(0, `rgba(224, 247, 255, ${0.52 * headlightAlpha})`);
+            beamGrad.addColorStop(0.35, `rgba(56, 189, 248, ${0.22 * headlightAlpha})`);
+            beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          }
+          c.fillStyle = beamGrad;
+          c.beginPath();
+          c.moveTo(-6, -24);
+          c.lineTo(beamLen, -46);
+          c.lineTo(beamLen, 10);
+          c.lineTo(-4, -12);
+          c.closePath();
+          c.fill();
+          c.restore();
+        }
+
+        // Crimson Tail-light motion trail
+        if (!ghost && speedRatio > 0.1) {
+          const trailLen = 40 + speedRatio * 80;
+          const trailGrad = c.createLinearGradient(-len, -26, -len - trailLen, -26);
+          trailGrad.addColorStop(0, 'rgba(251, 113, 133, 0.68)');
+          trailGrad.addColorStop(1, 'rgba(251, 113, 133, 0)');
+          c.fillStyle = trailGrad;
+          c.fillRect(-len - trailLen, -31, trailLen, 6);
+        }
+
+        // Underbody shadow
+        c.fillStyle = ghost ? 'rgba(34, 211, 238, 0.14)' : 'rgba(0, 0, 0, 0.78)';
+        c.beginPath();
+        c.ellipse(-len * 0.5, -2, len * 0.48, 7, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Main Aerodynamic Chassis Path
+        c.beginPath();
+        c.moveTo(0, -14);
+        c.quadraticCurveTo(-2, -25, -22, -30);
+        c.lineTo(-56, -34);
+        c.quadraticCurveTo(-84, -56, -118, -56);
+        c.quadraticCurveTo(-148, -54, -172, -36);
+        c.lineTo(-185, -34);
+        c.lineTo(-182, -14);
+        c.lineTo(-162, -11);
+        c.lineTo(-22, -11);
+        c.closePath();
+
+        if (ghost) {
+          c.fillStyle = 'rgba(34, 211, 238, 0.16)';
+          c.fill();
+          c.strokeStyle = 'rgba(34, 211, 238, 0.85)';
+          c.lineWidth = 2;
+          c.setLineDash([6, 4]);
+          c.stroke();
+          c.setLineDash([]);
+        } else {
+          const bodyGrad = c.createLinearGradient(0, -58, 0, -10);
+          bodyGrad.addColorStop(0, '#334155');
+          bodyGrad.addColorStop(0.35, '#1e293b');
+          bodyGrad.addColorStop(0.65, '#0f172a');
+          bodyGrad.addColorStop(1, '#020617');
+          c.fillStyle = bodyGrad;
+          c.fill();
+
+          c.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+          c.lineWidth = 1.6;
+          c.stroke();
+
+          c.beginPath();
+          c.moveTo(-64, -36);
+          c.quadraticCurveTo(-92, -53, -124, -52);
+          c.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+          c.lineWidth = 2;
+          c.stroke();
+
+          // Tinted Glass Cockpit Canopy
+          c.beginPath();
+          c.moveTo(-62, -35);
+          c.quadraticCurveTo(-86, -52, -116, -51);
+          c.quadraticCurveTo(-136, -50, -150, -36);
+          c.closePath();
+          const glassGrad = c.createLinearGradient(-145, -52, -62, -34);
+          glassGrad.addColorStop(0, '#0c4a6e');
+          glassGrad.addColorStop(0.5, '#020617');
+          glassGrad.addColorStop(1, '#38bdf8');
+          c.fillStyle = glassGrad;
+          c.fill();
+
+          // Carbon Rear Wing Spoiler
+          c.beginPath();
+          c.moveTo(-176, -36);
+          c.lineTo(-189, -46);
+          c.lineTo(-179, -46);
+          c.lineTo(-168, -36);
+          c.closePath();
+          c.fillStyle = '#0f172a';
+          c.fill();
+          c.strokeStyle = '#22d3ee';
+          c.lineWidth = 1.2;
+          c.stroke();
+
+          // Side Aerodynamic Intake Accent
+          c.beginPath();
+          c.moveTo(-66, -20);
+          c.lineTo(-124, -22);
+          c.lineTo(-116, -15);
+          c.lineTo(-62, -15);
+          c.closePath();
+          c.fillStyle = 'rgba(34, 211, 238, 0.35)';
+          c.fill();
+
+          // Headlight Cluster
+          c.fillStyle = '#e0f2fe';
+          c.shadowColor = '#38bdf8';
+          c.shadowBlur = 12;
+          c.beginPath();
+          c.ellipse(-10, -24, 7, 2.8, -0.18, 0, Math.PI * 2);
+          c.fill();
+          c.shadowBlur = 0;
+
+          // Crimson Tail-Light Strip
+          c.fillStyle = '#fb7185';
+          c.shadowColor = '#f43f5e';
+          c.shadowBlur = 12;
+          c.fillRect(-185, -31, 6, 5);
+          c.shadowBlur = 0;
+        }
+
+        // Front & Rear Spinning Alloy Wheels
+        [-36, -148].forEach((wx) => {
+          const wy = -15;
+          const rOuter = 15;
+          const rRim = 10;
+
+          c.save();
+          c.translate(wx, wy);
+
+          c.fillStyle = ghost ? 'rgba(6, 9, 19, 0.5)' : '#020617';
+          c.beginPath();
+          c.arc(0, 0, rOuter + 2.5, 0, Math.PI * 2);
+          c.fill();
+
+          c.fillStyle = ghost ? 'rgba(34, 211, 238, 0.25)' : '#0f172a';
+          c.beginPath();
+          c.arc(0, 0, rOuter, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = ghost ? 'rgba(34, 211, 238, 0.75)' : '#334155';
+          c.lineWidth = 2;
+          c.stroke();
+
+          c.rotate(wheelRot);
+          c.strokeStyle = ghost ? '#22d3ee' : '#94a3b8';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.arc(0, 0, rRim, 0, Math.PI * 2);
+          c.stroke();
+
+          for (let k = 0; k < 5; k++) {
+            const ang = (k * Math.PI * 2) / 5;
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.lineTo(Math.cos(ang) * rRim, Math.sin(ang) * rRim);
+            c.stroke();
+          }
+
+          c.fillStyle = ghost ? '#22d3ee' : '#fbbf24';
+          c.beginPath();
+          c.arc(0, 0, 3.2, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        });
+
+        c.restore();
+      }
+
+      // Draw Overhead Highway Laser Speed-Gate
+      function drawLaserGate(c, x, yTop, yRoad, colorHex, labelTop, labelSub, flashIntensity) {
+        c.save();
+
+        const beamW = flashIntensity > 0.05 ? 5 + flashIntensity * 12 : 2.8;
+        const beamGrad = c.createLinearGradient(x, yTop, x, yRoad + 22);
+        beamGrad.addColorStop(0, colorHex);
+        beamGrad.addColorStop(0.82, colorHex);
+        beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        c.strokeStyle = beamGrad;
+        c.lineWidth = beamW;
+        c.shadowColor = colorHex;
+        c.shadowBlur = 12 + flashIntensity * 18;
+        c.beginPath();
+        c.moveTo(x, yTop + 22);
+        c.lineTo(x, yRoad + 14);
+        c.stroke();
+        c.shadowBlur = 0;
+
+        c.fillStyle = colorHex;
+        c.globalAlpha = 0.35 + flashIntensity * 0.45;
+        c.beginPath();
+        c.ellipse(x, yRoad + 5, 16 + flashIntensity * 14, 4, 0, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
+
+        drawRoundedRect(c, x - 20, yTop, 40, 20, 5);
+        c.fillStyle = '#0f172a';
+        c.fill();
+        c.strokeStyle = colorHex;
+        c.lineWidth = 1.6;
+        c.stroke();
+
+        c.fillStyle = flashIntensity > 0.1 ? '#ffffff' : colorHex;
+        c.shadowColor = colorHex;
+        c.shadowBlur = flashIntensity > 0.1 ? 20 : 8;
+        c.beginPath();
+        c.arc(x, yTop + 10, 4, 0, Math.PI * 2);
+        c.fill();
+        c.shadowBlur = 0;
+
+        const pillW = Math.max(76, labelTop.length * 7 + 18);
+        drawRoundedRect(c, x - pillW / 2, yTop - 34, pillW, 28, 7);
+        c.fillStyle = 'rgba(6, 9, 19, 0.9)';
+        c.fill();
+        c.strokeStyle = colorHex;
+        c.lineWidth = 1.2;
+        c.stroke();
+
+        c.fillStyle = colorHex;
+        c.font = '800 10px "JetBrains Mono", monospace';
+        c.textAlign = 'center';
+        c.fillText(labelTop, x, yTop - 21);
+        c.fillStyle = '#cbd5e1';
+        c.font = '600 9.5px "JetBrains Mono", monospace';
+        c.fillText(labelSub, x, yTop - 10);
+
+        c.restore();
+      }
+
+      // Draw Live Analog + Digital Speedometer HUD
+      function drawSpeedometerHUD(c, cx, cy, radius, m) {
+        c.save();
+
+        const bgGrad = c.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius);
+        bgGrad.addColorStop(0, 'rgba(15, 23, 42, 0.94)');
+        bgGrad.addColorStop(1, 'rgba(6, 9, 19, 0.96)');
+        c.fillStyle = bgGrad;
+        c.beginPath();
+        c.arc(cx, cy, radius, 0, Math.PI * 2);
+        c.fill();
+
+        c.strokeStyle = m.isZero ? 'rgba(251, 113, 133, 0.7)' : 'rgba(56, 189, 248, 0.45)';
+        c.lineWidth = 2;
+        c.stroke();
+
+        const startAng = Math.PI * 0.78;
+        const endAng = Math.PI * 2.22;
+        const maxV = m.c.maxV;
+
+        for (let i = 0; i <= 10; i++) {
+          const frac = i / 10;
+          const ang = startAng + frac * (endAng - startAng);
+          const inner = radius - (i % 2 === 0 ? 12 : 7);
+          const outer = radius - 4;
+          c.strokeStyle = i >= 8 ? '#fb7185' : '#64748b';
+          c.lineWidth = i % 2 === 0 ? 1.8 : 1;
+          c.beginPath();
+          c.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+          c.lineTo(cx + Math.cos(ang) * outer, cy + Math.sin(ang) * outer);
+          c.stroke();
+        }
+
+        // True Speed Needle (Gold)
+        if (state.showTrueSpeed) {
+          const vFrac = Math.min(1, Math.max(0, state.trueNeedleVal / maxV));
+          const ang = startAng + vFrac * (endAng - startAng);
+          c.strokeStyle = '#fbbf24';
+          c.lineWidth = 2.8;
+          c.shadowColor = '#fbbf24';
+          c.shadowBlur = 10;
+          c.beginPath();
+          c.moveTo(cx, cy);
+          c.lineTo(cx + Math.cos(ang) * (radius - 13), cy + Math.sin(ang) * (radius - 13));
+          c.stroke();
+          c.shadowBlur = 0;
+        }
+
+        // Average Speed Needle (Cyan)
+        if (!m.isZero) {
+          const aFrac = Math.min(1, Math.max(0, state.avgNeedleVal / maxV));
+          const ang = startAng + aFrac * (endAng - startAng);
+          c.strokeStyle = '#22d3ee';
+          c.lineWidth = 2.2;
+          c.shadowColor = '#22d3ee';
+          c.shadowBlur = 8;
+          c.beginPath();
+          c.moveTo(cx, cy);
+          c.lineTo(cx + Math.cos(ang) * (radius - 10), cy + Math.sin(ang) * (radius - 10));
+          c.stroke();
+          c.shadowBlur = 0;
+        }
+
+        c.fillStyle = '#f8fafc';
+        c.beginPath();
+        c.arc(cx, cy, 4, 0, Math.PI * 2);
+        c.fill();
+
+        c.textAlign = 'center';
+        if (m.isZero) {
+          c.fillStyle = '#fb7185';
+          c.font = '800 13px "JetBrains Mono", monospace';
+          c.fillText('0 / 0', cx, cy + radius * 0.44);
+          c.fillStyle = '#fda4af';
+          c.font = '700 8px "Inter", sans-serif';
+          c.fillText('UNDEF', cx, cy + radius * 0.67);
+        } else {
+          c.fillStyle = '#22d3ee';
+          c.font = '800 12.5px "JetBrains Mono", monospace';
+          c.fillText(m.vAvg.toFixed(1), cx, cy + radius * 0.42);
+          c.fillStyle = '#94a3b8';
+          c.font = '700 8px "Inter", sans-serif';
+          c.fillText('AVG m/s', cx, cy + radius * 0.65);
+        }
+
+        if (state.showTrueSpeed) {
+          c.fillStyle = '#fbbf24';
+          c.font = '800 9.5px "JetBrains Mono", monospace';
+          c.fillText(`TRUE: ${m.vInst.toFixed(1)}`, cx, cy + radius + 14);
+        }
+
+        c.restore();
+      }
+
+      // =========================================================================
+      // 7. MODULAR PANEL RENDERERS (REUSABLE IN MERGED SPLIT OR FULL VIEW)
+      // =========================================================================
+
+      // Panel A: Act 1 Highway Speed-Camera inside rect (rx, ry, rw, rh)
+      function renderHighwayPanel(rx, ry, rw, rh, m) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx, ry, rw, rh);
+        ctx.clip();
+        ctx.translate(rx, ry);
+
+        // 1. Night Sky
+        const skyH = rh * 0.58;
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, skyH);
+        skyGrad.addColorStop(0, '#040711');
+        skyGrad.addColorStop(0.65, '#0b1428');
+        skyGrad.addColorStop(1, '#132240');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, rw, skyH);
+
+        // Stars
+        STARS.forEach((st) => {
+          const twinkle = 0.65 + 0.35 * Math.sin(state.timeSec * 2.2 + st.x * 40);
+          ctx.fillStyle = `rgba(226, 232, 240, ${st.a * twinkle})`;
+          ctx.beginPath();
+          ctx.arc(st.x * rw, st.y * rh, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Distant City Skyline
+        ctx.fillStyle = '#091020';
+        SKYLINE.forEach((b) => {
+          const bx = b.x * rw;
+          const bw = b.w * rw + 2;
+          const bh = b.h * rh;
+          ctx.fillRect(bx, skyH - bh, bw, bh);
+          if (b.lit) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+            ctx.fillRect(bx + 3, skyH - bh + 5, Math.max(2, bw - 6), 2);
+            ctx.fillStyle = '#091020';
+          }
+        });
+
+        // Horizon Neon Glow
+        const horGrad = ctx.createLinearGradient(0, skyH - 20, 0, skyH + 12);
+        horGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        horGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.14)');
+        horGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = horGrad;
+        ctx.fillRect(0, skyH - 20, rw, 32);
+
+        // 2. Wet Obsidian Asphalt
+        const roadTop = skyH;
+        const roadH = rh - roadTop;
+        const roadGrad = ctx.createLinearGradient(0, roadTop, 0, rh);
+        roadGrad.addColorStop(0, '#0f172a');
+        roadGrad.addColorStop(0.28, '#0b1120');
+        roadGrad.addColorStop(1, '#040710');
+        ctx.fillStyle = roadGrad;
+        ctx.fillRect(0, roadTop, rw, roadH);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, roadTop - 5, rw, 5);
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+        ctx.fillRect(0, roadTop - 2, rw, 2);
+
+        const yRoadCar = roadTop + roadH * 0.56;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([28, 26]);
+        ctx.lineDashOffset = -state.roadPhase;
+        ctx.beginPath();
+        ctx.moveTo(0, yRoadCar + 18);
+        ctx.lineTo(rw, yRoadCar + 18);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, rh - 14);
+        ctx.lineTo(rw, rh - 14);
+        ctx.stroke();
+
+        // 3. Gate Coordinates (Responsive for Split Pane)
+        const gateAX = rw * 0.36;
+        const maxVisualSpan = rw * 0.45;
+        const spanRatio = Math.min(1, m.dt / 2.0);
+        const gateBX = gateAX + spanRatio * maxVisualSpan;
+        const gantryY = roadTop - Math.min(92, rh * 0.19);
+
+        // Steel Truss Beam
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.5)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(rw * 0.08, gantryY + 10);
+        ctx.lineTo(rw * 0.92, gantryY + 10);
+        ctx.stroke();
+
+        // 4. Δs Distance Bridge
+        if (!m.isZero && gateBX - gateAX > 10) {
+          const bridgeY = yRoadCar + 38;
+          ctx.save();
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(gateAX, bridgeY);
+          ctx.lineTo(gateBX, bridgeY);
+          ctx.moveTo(gateAX, bridgeY - 6);
+          ctx.lineTo(gateAX, bridgeY + 6);
+          ctx.moveTo(gateBX, bridgeY - 6);
+          ctx.lineTo(gateBX, bridgeY + 6);
+          ctx.stroke();
+
+          const midX = (gateAX + gateBX) / 2;
+          const dsLabel = `Δs = ${m.ds.toFixed(1)}m`;
+          const lw = Math.max(78, dsLabel.length * 7 + 14);
+          drawRoundedRect(ctx, midX - lw / 2, bridgeY - 11, lw, 22, 6);
+          ctx.fillStyle = 'rgba(6, 9, 19, 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#34d399';
+          ctx.font = '800 10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(dsLabel, midX, bridgeY + 3.5);
+          ctx.restore();
+        }
+
+        // 5. Gate B & Ghost Car
+        const carScale = Math.min(0.88, Math.max(0.56, rw / 620));
+        if (!m.isZero) {
+          drawLaserGate(
+            ctx,
+            gateBX,
+            gantryY,
+            yRoadCar,
+            '#22d3ee',
+            'GATE B (Q)',
+            `t = ${(T0 + m.dt).toFixed(2)}s`,
+            state.gateBFlash
+          );
+
+          if (!state.driving && gateBX - gateAX > 14) {
+            drawSportsCar(ctx, gateBX, yRoadCar, carScale, {
+              ghost: true,
+              wheelRot: state.wheelAngle + 1.4,
+              headlightAlpha: 0.45
+            });
+          }
+        }
+
+        // 6. Gate A
+        drawLaserGate(
+          ctx,
+          gateAX,
+          gantryY,
+          yRoadCar,
+          '#fbbf24',
+          'GATE A (P)',
+          `t = ${T0.toFixed(2)}s`,
+          state.gateAFlash
+        );
+
+        // 7. Real Sports Car
+        let carFrontX = gateAX;
+        if (state.driving) {
+          const pxPerSec = maxVisualSpan / 2.0;
+          carFrontX = gateAX + (state.carTime - T0) * pxPerSec;
+        }
+        drawSportsCar(ctx, carFrontX, yRoadCar, carScale, {
+          ghost: false,
+          wheelRot: state.wheelAngle,
+          headlightAlpha: m.isZero ? 0.55 : 1.0,
+          speedRatio: m.isZero ? 0 : Math.min(1, m.vInst / 30)
+        });
+
+        // 8. Speedometer HUD (Top-Right of Highway Panel)
+        const dialR = Math.min(50, Math.max(38, rw * 0.085));
+        drawSpeedometerHUD(ctx, rw - dialR - 18, 56 + dialR, dialR, m);
+
+        // Minimal Panel Label (Bottom-Left)
+        if (!m.isZero) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+          ctx.font = '800 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('ACT 1 · PHYSICAL EXPRESSWAY', 16, rh - 22);
+        } else {
+          // Frozen Photo Viewfinder Brackets
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.78)';
+          ctx.lineWidth = 2.2;
+          const pad = 16;
+          const corner = 20;
+          [
+            [pad, pad + 40, 1, 1],
+            [rw - pad, pad + 40, -1, 1],
+            [pad, rh - pad, 1, -1],
+            [rw - pad, rh - pad, -1, -1]
+          ].forEach(([x, y, dx, dy]) => {
+            ctx.beginPath();
+            ctx.moveTo(x + dx * corner, y);
+            ctx.lineTo(x, y);
+            ctx.lineTo(x, y + dy * corner);
+            ctx.stroke();
+          });
+
+          drawRoundedRect(ctx, 16, rh - 62, 224, 42, 10);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.75)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.fillStyle = '#fb7185';
+          ctx.font = '800 11.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('FROZEN: Δt = 0, Δs = 0', 28, rh - 44);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '600 10px "Inter", sans-serif';
+          ctx.fillText('Speed = 0/0 (Undefined!)', 28, rh - 28);
+        }
+
+        // Shutter Flash
+        if (state.shutterFlash > 0.01) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${state.shutterFlash * 0.85})`;
+          ctx.fillRect(0, 0, rw, rh);
+        }
+
+        ctx.restore();
+      }
+
+      // Panel B: Act 2 Secant → Tangent Mathematical Graph inside rect (rx, ry, rw, rh)
+      function renderGraphPanel(rx, ry, rw, rh, m, options = {}) {
+        const { showMiniRoad = false, topInset = 56 } = options;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx, ry, rw, rh);
+        ctx.clip();
+        ctx.translate(rx, ry);
+
+        // Dark telemetry background
+        ctx.fillStyle = '#070c18';
+        ctx.fillRect(0, 0, rw, rh);
+
+        const padL = 62;
+        const padR = 26;
+        const padT = showMiniRoad ? 116 : topInset + 22;
+        const padB = 48;
+        const plotW = Math.max(120, rw - padL - padR);
+        const plotH = Math.max(120, rh - padT - padB);
+
+        const tMin = 0.5, tMax = 5.4;
+        const sMin = 0, sMax = m.c.maxS;
+
+        const toX = (t) => padL + ((t - tMin) / (tMax - tMin)) * plotW;
+        const toY = (s) => padT + plotH - ((s - sMin) / (sMax - sMin)) * plotH;
+
+        // Optional Mini-Road Strip (used only in Full Graph Focus mode)
+        if (showMiniRoad) {
+          const stripH = 50;
+          ctx.fillStyle = '#0b1224';
+          ctx.fillRect(0, 50, rw, stripH);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, 50 + stripH);
+          ctx.lineTo(rw, 50 + stripH);
+          ctx.stroke();
+
+          const px0 = toX(T0);
+          const px1 = toX(T0 + m.dt);
+          drawSportsCar(ctx, px0, 50 + stripH - 7, 0.4, { ghost: false, wheelRot: state.wheelAngle, headlightAlpha: 0.7 });
+          if (!m.isZero && px1 - px0 > 12) {
+            drawSportsCar(ctx, px1, 50 + stripH - 7, 0.4, { ghost: true, wheelRot: state.wheelAngle, headlightAlpha: 0.35 });
+          }
+        }
+
+        // Subtle Grid Lines
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+        ctx.lineWidth = 1;
+        for (let t = 1; t <= 5; t++) {
+          const gx = toX(t);
+          ctx.beginPath();
+          ctx.moveTo(gx, padT);
+          ctx.lineTo(gx, padT + plotH);
+          ctx.stroke();
+          ctx.fillStyle = '#64748b';
+          ctx.font = '700 10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(t + 's', gx, padT + plotH + 17);
+        }
+
+        const sStep = Math.round(sMax / 5 / 5) * 5 || 20;
+        for (let sv = 0; sv <= sMax; sv += sStep) {
+          const gy = toY(sv);
+          ctx.beginPath();
+          ctx.moveTo(padL, gy);
+          ctx.lineTo(padL + plotW, gy);
+          ctx.stroke();
+          ctx.fillStyle = '#64748b';
+          ctx.font = '700 10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(sv + 'm', padL - 8, gy + 3.5);
+        }
+
+        // Axes
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, padT + plotH);
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.stroke();
+
+        // Axis labels
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 11px "Inter", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Time t (s)', padL + plotW, padT + plotH + 34);
+        ctx.save();
+        ctx.translate(16, padT + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.fillText('Distance s(t) (m)', 0, 0);
+        ctx.restore();
+
+        // Clip inside plot area for curves & lasers
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT - 10, plotW, plotH + 20);
+        ctx.clip();
+
+        // Main Function Curve s(t)
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = 'rgba(56, 189, 248, 0.5)';
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        let first = true;
+        for (let t = tMin; t <= tMax; t += 0.04) {
+          const x = toX(t);
+          const y = toY(m.c.s(t));
+          if (first) { ctx.moveTo(x, y); first = false; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        const pX = toX(T0), pY = toY(m.s0);
+        const qX = toX(T0 + m.dt), qY = toY(m.s1);
+
+        // Golden True Tangent Laser at P
+        if (state.showTrueSpeed) {
+          const tA = tMin, tB = tMax;
+          const sA = m.s0 + m.vInst * (tA - T0);
+          const sB = m.s0 + m.vInst * (tB - T0);
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.6;
+          ctx.shadowColor = '#fbbf24';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.moveTo(toX(tA), toY(sA));
+          ctx.lineTo(toX(tB), toY(sB));
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Tangent Angle Arc θ at P
+          const dxPx = toX(T0 + 1) - pX;
+          const dyPx = pY - toY(m.s0 + m.vInst);
+          const thetaRad = Math.atan2(dyPx, dxPx);
+          const arcR = 32;
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(pX, pY);
+          ctx.lineTo(pX + arcR + 12, pY);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(pX, pY, arcR, -thetaRad, 0, false);
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '800 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('θ', pX + arcR + 4, pY - 6);
+        }
+
+        // 0/0 Ambiguous Rotating Fan of Lines when Δt === 0
+        if (m.isZero) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 5]);
+          for (let k = -2; k <= 2; k++) {
+            const ang = Math.sin(state.timeSec * 2.2) * 0.25 + k * 0.26 - 0.55;
+            const len = 180;
+            ctx.beginPath();
+            ctx.moveTo(pX - Math.cos(ang) * len, pY - Math.sin(ang) * len);
+            ctx.lineTo(pX + Math.cos(ang) * len, pY + Math.sin(ang) * len);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+          ctx.restore();
+        } else {
+          // Cyan Secant Laser through P & Q
+          const slope = m.vAvg;
+          const tA = tMin, tB = tMax;
+          const sA = m.s0 + slope * (tA - T0);
+          const sB = m.s0 + slope * (tB - T0);
+
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([8, 5]);
+          ctx.beginPath();
+          ctx.moveTo(toX(tA), toY(sA));
+          ctx.lineTo(toX(tB), toY(sB));
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Rise (Δs) & Run (Δt) Right Triangle
+          if (qX - pX > 8) {
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(pX, pY);
+            ctx.lineTo(qX, pY);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(qX, pY);
+            ctx.lineTo(qX, qY);
+            ctx.stroke();
+
+            ctx.font = '800 10.5px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#22d3ee';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Δt=${formatDt(m.dt)}`, (pX + qX) / 2, pY + 16);
+
+            ctx.fillStyle = '#34d399';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Δs=${m.ds.toFixed(1)}`, qX + 6, (pY + qY) / 2 + 4);
+          }
+
+          // Point Q
+          ctx.fillStyle = '#22d3ee';
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 12 + state.gateBFlash * 14;
+          ctx.beginPath();
+          ctx.arc(qX, qY, 6 + state.gateBFlash * 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = '#22d3ee';
+          ctx.font = '800 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('Q', qX + 9, qY - 8);
+        }
+
+        // Point P (Anchor Gate A)
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 14 + state.gateAFlash * 16;
+        ctx.beginPath();
+        ctx.arc(pX, pY, 7 + state.gateAFlash * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Lock-on ring when |err| < 0.05
+        if (!m.isZero && Math.abs(m.err) < 0.05) {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pX, pY, 15 + Math.sin(state.timeSec * 6) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '800 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`P(3,${m.s0.toFixed(0)})`, pX - 10, pY - 8);
+
+        // Live Synchronized Car Telemetry Dot on Curve while Driving
+        if (state.driving && state.carTime >= tMin && state.carTime <= tMax) {
+          const liveX = toX(state.carTime);
+          const liveY = toY(m.c.s(state.carTime));
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(liveX, liveY, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Subtle vertical projection drop-line to t-axis
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(liveX, liveY);
+          ctx.lineTo(liveX, padT + plotH);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.restore();
+
+        // Compact Mathematical Legend Pill inside top-left of graph plot
+        const legW = Math.min(224, plotW - 12);
+        drawRoundedRect(ctx, padL + 10, padT + 8, legW, 50, 10);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = m.isZero ? 'rgba(251, 113, 133, 0.55)' : 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = m.isZero ? '#fb7185' : '#22d3ee';
+        ctx.fillText(
+          m.isZero ? 'Secant: 0/0 (∞ LINES?)' : `--- Secant tan α: ${m.vAvg.toFixed(2)}`,
+          padL + 20,
+          padT + 27
+        );
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillText(`─── Tangent tan θ: ${m.vInst.toFixed(2)}`, padL + 20, padT + 46);
+
+        // Minimal Panel Label
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+        ctx.font = '800 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('ACT 2 · SECANT → TANGENT GRAPH', padL, rh - 10);
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 8. STAGE 1 RENDERER: MERGED ACT 1 + ACT 2 LIVE-SYNCED THEATER
+      // =========================================================================
+      function renderMergedAct1And2Stage() {
+        const m = getMathMetrics();
+
+        if (cw >= 780) {
+          // Side-by-Side Split Theater (52% Highway | 48% Math Graph)
+          const splitX = Math.round(cw * 0.52);
+          renderHighwayPanel(0, 0, splitX, ch, m);
+          renderGraphPanel(splitX, 0, cw - splitX, ch, m, { showMiniRoad: false, topInset: 54 });
+
+          // Glowing Vertical Sync Divider
+          const divGrad = ctx.createLinearGradient(splitX, 0, splitX, ch);
+          divGrad.addColorStop(0, 'rgba(34, 211, 238, 0.12)');
+          divGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.65)');
+          divGrad.addColorStop(1, 'rgba(251, 191, 36, 0.35)');
+          ctx.strokeStyle = divGrad;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(splitX, 0);
+          ctx.lineTo(splitX, ch);
+          ctx.stroke();
+
+          // Top SYNC pill on divider (clear of Y-axis label)
+          drawRoundedRect(ctx, splitX - 30, 14, 60, 24, 12);
+          ctx.fillStyle = '#060913';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.fillStyle = '#22d3ee';
+          ctx.font = '800 9px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('⇄ SYNC', splitX, 29);
+        } else {
+          // Stacked Responsive Split for Narrow Screens
+          const splitY = Math.round(ch * 0.5);
+          renderHighwayPanel(0, 0, cw, splitY, m);
+          renderGraphPanel(0, splitY, cw, ch - splitY, m, { showMiniRoad: false, topInset: 10 });
+
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, splitY);
+          ctx.lineTo(cw, splitY);
+          ctx.stroke();
+        }
+      }
+
+      // =========================================================================
+      // 9. STAGE 2 RENDERER: FULL-WIDTH GRAPH FOCUS
+      // =========================================================================
+      function renderGraphFocusStage() {
+        const m = getMathMetrics();
+        renderGraphPanel(0, 0, cw, ch, m, { showMiniRoad: true, topInset: 54 });
+      }
+
+      // =========================================================================
+      // 10. STAGE 3 RENDERER: 1000× OPTICAL MICROSCOPE (LOCAL LINEARITY)
+      // =========================================================================
+      function renderMicroscopeStage() {
+        const m = getMathMetrics();
+
+        const bgGrad = ctx.createRadialGradient(cw / 2, ch / 2, 40, cw / 2, ch / 2, cw * 0.7);
+        bgGrad.addColorStop(0, '#0f1b33');
+        bgGrad.addColorStop(1, '#040710');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, cw, ch);
+
+        const cx = cw * 0.5;
+        const cy = ch * 0.53;
+        const lensR = Math.min(cw * 0.34, ch * 0.39);
+
+        const halfT = 1.8 / state.zoom;
+        const slope = m.vInst;
+        const pxPerT = lensR / halfT;
+        const pxPerS = pxPerT / Math.max(8, Math.abs(slope) * 1.25);
+
+        const toLensX = (t) => cx + (t - T0) * pxPerT;
+        const toLensY = (s) => cy - (s - m.s0) * pxPerS;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, lensR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#050a16';
+        ctx.fillRect(cx - lensR, cy - lensR, lensR * 2, lensR * 2);
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 1;
+        for (let i = -4; i <= 4; i++) {
+          const offset = (i / 4) * lensR;
+          ctx.beginPath();
+          ctx.moveTo(cx + offset, cy - lensR);
+          ctx.lineTo(cx + offset, cy + lensR);
+          ctx.moveTo(cx - lensR, cy + offset);
+          ctx.lineTo(cx + lensR, cy + offset);
+          ctx.stroke();
+        }
+
+        // Golden Tangent Line
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(toLensX(T0 - halfT * 1.2), toLensY(m.s0 - slope * halfT * 1.2));
+        ctx.lineTo(toLensX(T0 + halfT * 1.2), toLensY(m.s0 + slope * halfT * 1.2));
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Actual Curve s(t)
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        const steps = 160;
+        for (let i = 0; i <= steps; i++) {
+          const t = T0 - halfT * 1.15 + (i / steps) * (halfT * 2.3);
+          const x = toLensX(t);
+          const y = toLensY(m.c.s(t));
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Micro-Differential Triangle (dt, ds)
+        const dT = halfT * 0.42;
+        const x1 = toLensX(T0 + dT);
+        const y1 = toLensY(m.s0 + slope * dT);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(x1, cy);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '800 12px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#22d3ee';
+        ctx.textAlign = 'center';
+        ctx.fillText(`dt = ${dT < 0.01 ? dT.toExponential(1) : dT.toFixed(3)}s`, (cx + x1) / 2, cy + 18);
+        ctx.fillStyle = '#34d399';
+        ctx.textAlign = 'left';
+        ctx.fillText('ds ≈ f′(3)·dt', x1 + 8, (cy + y1) / 2 + 4);
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const vig = ctx.createRadialGradient(cx, cy, lensR * 0.72, cx, cy, lensR);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(2, 6, 23, 0.72)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(cx - lensR, cy - lensR, lensR * 2, lensR * 2);
+
+        ctx.restore();
+
+        ctx.strokeStyle = state.zoom > 150 ? '#fbbf24' : '#22d3ee';
+        ctx.lineWidth = 4;
+        ctx.shadowColor = state.zoom > 150 ? '#fbbf24' : '#22d3ee';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(cx, cy, lensR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        const sCurveEdge = m.c.s(T0 + halfT * 0.5);
+        const sTanEdge = m.s0 + slope * (halfT * 0.5);
+        const dsTan = Math.max(0.0001, Math.abs(slope * halfT * 0.5));
+        const curvErrPct = (Math.abs(sCurveEdge - sTanEdge) / dsTan) * 100;
+
+        drawRoundedRect(ctx, 20, ch - 82, 224, 62, 12);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 10px "Inter", sans-serif';
+        ctx.fillText('CURVE vs TANGENT DEVIATION', 34, ch - 60);
+        ctx.fillStyle = curvErrPct < 0.2 ? '#34d399' : '#fbbf24';
+        ctx.font = '800 18px "JetBrains Mono", monospace';
+        ctx.fillText(curvErrPct < 0.01 ? '< 0.01% (FLAT!)' : curvErrPct.toFixed(2) + '%', 34, ch - 34);
+      }
+
+      // =========================================================================
+      // 11. MAIN 60FPS ANIMATION LOOP
+      // =========================================================================
+      let lastTs = performance.now();
+      function animate(now) {
+        const dtFrame = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        state.timeSec += dtFrame;
+
+        const m = getMathMetrics();
+
+        // Smooth speedometer needle interpolation
+        const targetTrue = m.vInst;
+        const targetAvg = m.isZero ? 0 : m.vAvg;
+        state.trueNeedleVal += (targetTrue - state.trueNeedleVal) * Math.min(1, dtFrame * 10);
+        state.avgNeedleVal += (targetAvg - state.avgNeedleVal) * Math.min(1, dtFrame * 10);
+
+        // Decay flashes
+        state.gateAFlash = Math.max(0, state.gateAFlash - dtFrame * 2.2);
+        state.gateBFlash = Math.max(0, state.gateBFlash - dtFrame * 2.2);
+        state.shutterFlash = Math.max(0, state.shutterFlash - dtFrame * 2.6);
+
+        // Ambient wheel & road scroll (pauses completely if Frozen 0/0)
+        if (!m.isZero) {
+          const visualSpeed = state.driving ? 280 : 120;
+          state.roadPhase = (state.roadPhase + visualSpeed * dtFrame) % 54;
+          state.wheelAngle += (state.driving ? 14 : 6) * dtFrame;
+        }
+
+        // Live Car + Graph Telemetry Drive Sequence
+        if (state.driving) {
+          const prevT = state.carTime;
+          state.carTime += dtFrame * 1.35;
+          if (prevT < T0 && state.carTime >= T0) {
+            state.gateAFlash = 1.0;
+          }
+          if (!m.isZero && prevT < T0 + m.dt && state.carTime >= T0 + m.dt) {
+            state.gateBFlash = 1.0;
+          }
+          if (state.carTime > T0 + Math.max(1.8, m.dt + 0.9)) {
+            state.driving = false;
+            state.carTime = T0;
+          }
+        }
+
+        // Auto-Pinch Δt → 0 Animation
+        if (state.autoPinching) {
+          state.pinchProgress += dtFrame * 0.24;
+          if (state.pinchProgress >= 1) {
+            state.autoPinching = false;
+            state.dt = 0.001;
+            state.gateAFlash = 0.9;
+            updateUI();
+          } else {
+            const start = Math.max(0.02, state.pinchStartDt);
+            state.dt = start * Math.pow(0.001 / start, state.pinchProgress);
+            updateUI();
+          }
+        }
+
+        // Auto-Zoom 1× → 1000× Animation
+        if (state.autoZooming) {
+          state.zoomAnimProgress += dtFrame * 0.22;
+          if (state.zoomAnimProgress >= 1) {
+            state.autoZooming = false;
+            state.zoom = 1000;
+            updateUI();
+          } else {
+            state.zoom = Math.pow(1000, state.zoomAnimProgress);
+            updateUI();
+          }
+        }
+
+        // Render active stage
+        if (state.stage === 'highway') renderMergedAct1And2Stage();
+        else if (state.stage === 'graph') renderGraphFocusStage();
+        else renderMicroscopeStage();
+
+        requestAnimationFrame(animate);
+      }
+
+      // =========================================================================
+      // 12. EVENT LISTENERS (CONTROLS, TABS, PRESETS, FULLSCREEN)
+      // =========================================================================
+      function setStage(stageName) {
+        state.stage = stageName;
+        document.querySelectorAll('.stage-tab').forEach((btn) => {
+          const active = btn.dataset.stage === stageName;
+          btn.classList.toggle('active', active);
+          if (!active) btn.classList.add('text-slate-300');
+          else btn.classList.remove('text-slate-300');
+        });
+        document.querySelectorAll('.fs-stage-btn').forEach((btn) => {
+          const active = btn.dataset.stage === stageName;
+          btn.className = active
+            ? 'fs-stage-btn px-2 py-1 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300'
+            : 'fs-stage-btn px-2 py-1 rounded-md text-[11px] font-bold text-slate-400 hover:text-white';
+        });
+        updateUI();
+      }
+
+      document.querySelectorAll('.stage-tab, .fs-stage-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setStage(btn.dataset.stage));
+      });
+
+      document.querySelectorAll('.curve-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.curveKey = btn.dataset.curve;
+          document.querySelectorAll('.curve-btn').forEach((b) => {
+            const active = b.dataset.curve === state.curveKey;
+            b.className = active
+              ? 'curve-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50'
+              : 'curve-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 border border-transparent hover:text-white';
+          });
+          updateUI();
+        });
+      });
+
+      function triggerLaunch() {
+        state.autoPinching = false;
+        if (state.dt <= 0) state.dt = 1.2;
+        state.driving = true;
+        state.carTime = T0 - 1.65;
+        if (state.stage === 'microscope') setStage('highway');
+        updateUI();
+      }
+
+      function triggerAutoPinch() {
+        state.driving = false;
+        state.carTime = T0;
+        if (state.stage === 'microscope') {
+          triggerAutoZoom();
+          return;
+        }
+        state.pinchStartDt = state.dt < 0.05 ? 2.0 : state.dt;
+        state.pinchProgress = 0;
+        state.autoPinching = true;
+        updateUI();
+      }
+
+      function triggerFreeze() {
+        state.driving = false;
+        state.autoPinching = false;
+        state.carTime = T0;
+        state.dt = 0;
+        state.shutterFlash = 1.0;
+        if (state.stage === 'microscope') setStage('highway');
+        updateUI();
+      }
+
+      function triggerAutoZoom() {
+        state.zoom = 1;
+        state.zoomAnimProgress = 0;
+        state.autoZooming = true;
+        updateUI();
+      }
+
+      document.getElementById('btn-drive').addEventListener('click', triggerLaunch);
+      document.getElementById('fs-btn-drive').addEventListener('click', triggerLaunch);
+      document.getElementById('btn-pinch').addEventListener('click', triggerAutoPinch);
+      document.getElementById('fs-btn-pinch').addEventListener('click', triggerAutoPinch);
+      document.getElementById('btn-freeze').addEventListener('click', triggerFreeze);
+      document.getElementById('fs-btn-freeze').addEventListener('click', triggerFreeze);
+      document.getElementById('btn-auto-zoom').addEventListener('click', triggerAutoZoom);
+
+      document.getElementById('btn-tangent-toggle').addEventListener('click', () => {
+        state.showTrueSpeed = !state.showTrueSpeed;
+        updateUI();
+      });
+
+      elDtSlider.addEventListener('input', (e) => {
+        state.autoPinching = false;
+        state.dt = sliderToDt(e.target.value);
+        updateUI();
+      });
+
+      elZoomSlider.addEventListener('input', (e) => {
+        state.autoZooming = false;
+        state.zoom = sliderToZoom(e.target.value);
+        updateUI();
+      });
+
+      elFsSlider.addEventListener('input', (e) => {
+        if (state.stage === 'microscope') {
+          state.autoZooming = false;
+          state.zoom = sliderToZoom(e.target.value);
+        } else {
+          state.autoPinching = false;
+          state.dt = sliderToDt(e.target.value);
+        }
+        updateUI();
+      });
+
+      document.querySelectorAll('.dt-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.autoPinching = false;
+          state.driving = false;
+          state.carTime = T0;
+          const val = parseFloat(btn.dataset.dt);
+          state.dt = val;
+          if (val === 0) state.shutterFlash = 0.85;
+          updateUI();
+        });
+      });
+
+      document.querySelectorAll('.zoom-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.autoZooming = false;
+          state.zoom = parseFloat(btn.dataset.zoom);
+          updateUI();
+        });
+      });
+
+      document.getElementById('btn-lang').addEventListener('click', () => {
+        state.hinglish = !state.hinglish;
+        updateUI();
+      });
+
+      document.getElementById('btn-xl').addEventListener('click', () => {
+        state.xlMode = !state.xlMode;
+        document.body.classList.toggle('xl-mode', state.xlMode);
+      });
+
+      function toggleFullscreen(forceVal) {
+        const next = typeof forceVal === 'boolean' ? forceVal : !state.fullscreen;
+        state.fullscreen = next;
+        document.body.classList.toggle('theater-fullscreen', next);
+        setTimeout(() => {
+          resizeMainCanvas();
+          resizeInkCanvases();
+        }, 40);
+      }
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => toggleFullscreen());
+      document.getElementById('tool-fs').addEventListener('click', () => toggleFullscreen());
+      document.getElementById('fs-btn-exit').addEventListener('click', () => toggleFullscreen(false));
+      document.getElementById('fs-toggle-collapse').addEventListener('click', () => {
+        document.getElementById('fs-control-dock').classList.toggle('collapsed');
+      });
+
+      // =========================================================================
+      // 13. O(1) ZERO-LAG SMARTBOARD STYLUS PEN, SMOOTH ERASER & GLOWING LASER
+      // =========================================================================
+      const inkCanvas = document.getElementById('ink-canvas');
+      const inkCtx = inkCanvas.getContext('2d', { desynchronized: true });
+      const laserCanvas = document.getElementById('laser-canvas');
+      const laserCtx = laserCanvas.getContext('2d');
+      const eraserCursor = document.getElementById('eraser-cursor');
+
+      const inkState = {
+        tool: 'cursor',
+        color: '#fbbf24',
+        widths: [3, 6, 10],
+        widthIdx: 0,
+        eraserRadius: 24,
+        drawing: false,
+        strokes: [],
+        currentStroke: null,
+        lastPt: null,
+        lastMid: null,
+        laserPoints: []
+      };
+
+      function resizeInkCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        [inkCanvas, laserCanvas].forEach((cv) => {
+          cv.width = Math.round(w * dpr);
+          cv.height = Math.round(h * dpr);
+        });
+        inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        laserCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        redrawAllInkStrokes();
+      }
+      window.addEventListener('resize', resizeInkCanvases);
+
+      function redrawAllInkStrokes() {
+        inkCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        for (const st of inkState.strokes) {
+          if (st.points.length < 2) continue;
+          inkCtx.save();
+          inkCtx.lineCap = 'round';
+          inkCtx.lineJoin = 'round';
+          if (st.type === 'eraser') {
+            inkCtx.globalCompositeOperation = 'destination-out';
+            inkCtx.lineWidth = st.width;
+            inkCtx.strokeStyle = 'rgba(0,0,0,1)';
+          } else {
+            inkCtx.globalCompositeOperation = 'source-over';
+            inkCtx.lineWidth = st.width;
+            inkCtx.strokeStyle = st.color;
+          }
+          inkCtx.beginPath();
+          inkCtx.moveTo(st.points[0].x, st.points[0].y);
+          for (let i = 1; i < st.points.length - 1; i++) {
+            const midX = (st.points[i].x + st.points[i + 1].x) * 0.5;
+            const midY = (st.points[i].y + st.points[i + 1].y) * 0.5;
+            inkCtx.quadraticCurveTo(st.points[i].x, st.points[i].y, midX, midY);
+          }
+          const last = st.points[st.points.length - 1];
+          inkCtx.lineTo(last.x, last.y);
+          inkCtx.stroke();
+          inkCtx.restore();
+        }
+      }
+
+      function drawIncrementalSegment(pt) {
+        if (!inkState.lastPt) {
+          inkState.lastPt = pt;
+          inkState.lastMid = pt;
+          return;
+        }
+        const mid = {
+          x: (inkState.lastPt.x + pt.x) * 0.5,
+          y: (inkState.lastPt.y + pt.y) * 0.5
+        };
+        inkCtx.save();
+        inkCtx.lineCap = 'round';
+        inkCtx.lineJoin = 'round';
+        if (inkState.tool === 'eraser') {
+          inkCtx.globalCompositeOperation = 'destination-out';
+          inkCtx.lineWidth = inkState.eraserRadius * 2;
+          inkCtx.strokeStyle = 'rgba(0,0,0,1)';
+        } else {
+          inkCtx.globalCompositeOperation = 'source-over';
+          inkCtx.lineWidth = inkState.widths[inkState.widthIdx];
+          inkCtx.strokeStyle = inkState.color;
+        }
+        inkCtx.beginPath();
+        inkCtx.moveTo(inkState.lastMid.x, inkState.lastMid.y);
+        inkCtx.quadraticCurveTo(inkState.lastPt.x, inkState.lastPt.y, mid.x, mid.y);
+        inkCtx.stroke();
+        inkCtx.restore();
+
+        inkState.lastPt = pt;
+        inkState.lastMid = mid;
+      }
+
+      function setInkTool(toolName) {
+        inkState.tool = toolName;
+        document.body.classList.remove('ink-active', 'eraser-active', 'laser-active');
+        eraserCursor.style.display = 'none';
+        if (toolName === 'pen') document.body.classList.add('ink-active');
+        if (toolName === 'eraser') document.body.classList.add('eraser-active');
+        if (toolName === 'laser') document.body.classList.add('laser-active');
+
+        const map = {
+          cursor: ['tool-cursor', 'active-cursor'],
+          pen: ['tool-pen', 'active-pen'],
+          eraser: ['tool-eraser', 'active-eraser'],
+          laser: ['tool-laser', 'active-laser']
+        };
+        Object.values(map).forEach(([id, cls]) => {
+          document.getElementById(id).classList.remove(cls);
+        });
+        const [activeId, activeCls] = map[toolName];
+        document.getElementById(activeId).classList.add(activeCls);
+      }
+
+      inkCanvas.addEventListener('pointerdown', (e) => {
+        if (inkState.tool !== 'pen' && inkState.tool !== 'eraser') return;
+        inkCanvas.setPointerCapture(e.pointerId);
+        inkState.drawing = true;
+        const pt = { x: e.clientX, y: e.clientY };
+        inkState.currentStroke = {
+          type: inkState.tool,
+          color: inkState.color,
+          width: inkState.tool === 'eraser' ? inkState.eraserRadius * 2 : inkState.widths[inkState.widthIdx],
+          points: [pt]
+        };
+        inkState.lastPt = pt;
+        inkState.lastMid = pt;
+      });
+
+      inkCanvas.addEventListener('pointermove', (e) => {
+        if (inkState.tool === 'eraser') {
+          eraserCursor.style.display = 'block';
+          eraserCursor.style.width = (inkState.eraserRadius * 2) + 'px';
+          eraserCursor.style.height = (inkState.eraserRadius * 2) + 'px';
+          eraserCursor.style.left = e.clientX + 'px';
+          eraserCursor.style.top = e.clientY + 'px';
+        }
+        if (!inkState.drawing) return;
+        const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+        for (const ev of events) {
+          const pt = { x: ev.clientX, y: ev.clientY };
+          inkState.currentStroke.points.push(pt);
+          drawIncrementalSegment(pt);
+        }
+      });
+
+      function endInkStroke() {
+        if (!inkState.drawing) return;
+        inkState.drawing = false;
+        if (inkState.currentStroke && inkState.currentStroke.points.length > 1) {
+          inkState.strokes.push(inkState.currentStroke);
+        }
+        inkState.currentStroke = null;
+        inkState.lastPt = null;
+        inkState.lastMid = null;
+      }
+      inkCanvas.addEventListener('pointerup', endInkStroke);
+      inkCanvas.addEventListener('pointercancel', endInkStroke);
+      inkCanvas.addEventListener('pointerleave', () => {
+        eraserCursor.style.display = 'none';
+      });
+
+      let laserActiveDown = false;
+      laserCanvas.addEventListener('pointerdown', (e) => {
+        if (inkState.tool !== 'laser') return;
+        laserActiveDown = true;
+        inkState.laserPoints.push({ x: e.clientX, y: e.clientY, born: performance.now() });
+      });
+      laserCanvas.addEventListener('pointermove', (e) => {
+        if (inkState.tool !== 'laser') return;
+        inkState.laserPoints.push({ x: e.clientX, y: e.clientY, born: performance.now(), hot: laserActiveDown });
+      });
+      laserCanvas.addEventListener('pointerup', () => { laserActiveDown = false; });
+
+      function animateLaser(now) {
+        laserCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        const lifetime = 520;
+        inkState.laserPoints = inkState.laserPoints.filter((p) => now - p.born < lifetime);
+
+        if (inkState.laserPoints.length > 1) {
+          for (let i = 1; i < inkState.laserPoints.length; i++) {
+            const p0 = inkState.laserPoints[i - 1];
+            const p1 = inkState.laserPoints[i];
+            const alpha = Math.max(0, 1 - (now - p1.born) / lifetime);
+            laserCtx.strokeStyle = `rgba(255, 46, 91, ${alpha * 0.85})`;
+            laserCtx.lineWidth = 4 * alpha + 1.5;
+            laserCtx.lineCap = 'round';
+            laserCtx.shadowColor = '#ff2e5b';
+            laserCtx.shadowBlur = 14;
+            laserCtx.beginPath();
+            laserCtx.moveTo(p0.x, p0.y);
+            laserCtx.lineTo(p1.x, p1.y);
+            laserCtx.stroke();
+          }
+          const tip = inkState.laserPoints[inkState.laserPoints.length - 1];
+          laserCtx.fillStyle = '#ffffff';
+          laserCtx.shadowColor = '#ff2e5b';
+          laserCtx.shadowBlur = 20;
+          laserCtx.beginPath();
+          laserCtx.arc(tip.x, tip.y, 4.5, 0, Math.PI * 2);
+          laserCtx.fill();
+          laserCtx.shadowBlur = 0;
+        }
+        requestAnimationFrame(animateLaser);
+      }
+
+      document.getElementById('tool-cursor').addEventListener('click', () => setInkTool('cursor'));
+      document.getElementById('tool-pen').addEventListener('click', () => setInkTool('pen'));
+      document.getElementById('tool-eraser').addEventListener('click', () => setInkTool('eraser'));
+      document.getElementById('tool-laser').addEventListener('click', () => setInkTool('laser'));
+
+      document.querySelectorAll('.ink-color').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          inkState.color = sw.dataset.color;
+          document.querySelectorAll('.ink-color').forEach((el) => el.classList.remove('ring-2', 'ring-white/90'));
+          sw.classList.add('ring-2', 'ring-white/90');
+          setInkTool('pen');
+        });
+      });
+
+      document.getElementById('pen-width-btn').addEventListener('click', () => {
+        inkState.widthIdx = (inkState.widthIdx + 1) % inkState.widths.length;
+        document.getElementById('pen-width-btn').textContent = inkState.widths[inkState.widthIdx] + 'px';
+        setInkTool('pen');
+      });
+
+      document.getElementById('tool-undo').addEventListener('click', () => {
+        inkState.strokes.pop();
+        redrawAllInkStrokes();
+      });
+
+      document.getElementById('tool-clear').addEventListener('click', () => {
+        inkState.strokes = [];
+        redrawAllInkStrokes();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        const k = e.key.toLowerCase();
+        if (k === 'f') { e.preventDefault(); toggleFullscreen(); }
+        else if (k === 'escape' && state.fullscreen) { toggleFullscreen(false); }
+        else if (k === 'v') { setInkTool('cursor'); }
+        else if (k === 'p') { setInkTool('pen'); }
+        else if (k === 'e') { setInkTool('eraser'); }
+        else if (k === 'l') { setInkTool('laser'); }
+        else if ((e.ctrlKey || e.metaKey) && k === 'z') {
+          e.preventDefault();
+          inkState.strokes.pop();
+          redrawAllInkStrokes();
+        }
+      });
+
+      // =========================================================================
+      // 14. INITIALIZATION
+      // =========================================================================
+      window.addEventListener('load', () => {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+        resizeMainCanvas();
+        resizeInkCanvases();
+        updateUI();
+        requestAnimationFrame(animate);
+        requestAnimationFrame(animateLaser);
+      });
+    })();
+  </script>
+</body>
+</html>
