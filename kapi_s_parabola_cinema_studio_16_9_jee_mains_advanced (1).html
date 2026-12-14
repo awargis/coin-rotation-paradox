@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Kapi's Parabola Cinema Studio (16:9) — JEE Mains &amp; Advanced</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #000000; color: #f8fafc;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .katex { font-size: 1.12em !important; color: #f8fafc; }
+  .katex-sm .katex { font-size: 0.96em !important; }
+
+  /* TRUE 16:9 SMARTBOARD CINEMA FRAME */
+  #stage16x9 {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    background: #050507;
+    overflow: hidden;
+    box-shadow: 0 0 80px rgba(0, 229, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+  #stage16x9.fullboard-stage {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    z-index: 60 !important;
+    box-shadow: none !important;
+  }
+
+  #mathCanvas, #drawCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  #mathCanvas { touch-action: none; z-index: 1; }
+  #drawCanvas { pointer-events: none; z-index: 25; }
+  #drawCanvas.drawing-active { pointer-events: auto; cursor: crosshair; touch-action: none; }
+
+  /* Frosted Obsidian Glass Pills */
+  .glass {
+    background: rgba(5, 5, 8, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  /* Custom Smartboard Touch Sliders */
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    height: 6px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16); outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #00e5ff; border: 2px solid #ffffff;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.8);
+    cursor: grab;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #00e5ff; border: 2px solid #ffffff; cursor: grab;
+  }
+
+  .scene-pill {
+    transition: all 0.15s ease;
+  }
+  .scene-pill.active {
+    background: #00e5ff; color: #050507; font-weight: 800;
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.55);
+  }
+  .sub-pill.active {
+    background: rgba(245, 183, 0, 0.22); color: #fcd34d;
+    border-color: rgba(245, 183, 0, 0.75);
+  }
+  .ink-btn.active {
+    background: rgba(0, 229, 255, 0.24); border-color: #00e5ff; color: #ffffff;
+  }
+  .swatch-btn.active {
+    transform: scale(1.22); box-shadow: 0 0 0 2px #050507, 0 0 0 4px #ffffff;
+  }
+  .ui-hidden .chrome-el {
+    opacity: 0 !important; pointer-events: none !important; transform: translateY(8px);
+  }
+  .chrome-el { transition: opacity 0.2s ease, transform 0.2s ease; }
+
+  /* Thin custom scrollbar for Arena card */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<div id="stage16x9">
+  <!-- PURE 16:9 OBSIDIAN ANIMATION CANVAS + SMARTBOARD INK OVERLAY -->
+  <canvas id="mathCanvas"></canvas>
+  <canvas id="drawCanvas"></canvas>
+
+  <!-- TOP FLOATING CINEMA BAR (MINIMAL, ZERO CLUTTER) -->
+  <header class="chrome-el absolute top-2.5 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- LEFT: SCENE NAVIGATOR (1..10) -->
+    <div class="glass rounded-xl px-2 py-1 flex items-center gap-1 pointer-events-auto shadow-2xl">
+      <button id="prevSceneBtn" class="w-7 h-7 rounded-lg text-slate-300 hover:bg-white/10 font-bold text-sm" title="Previous Scene">‹</button>
+      <div id="scenePills" class="flex items-center gap-1"></div>
+      <button id="nextSceneBtn" class="w-7 h-7 rounded-lg text-slate-300 hover:bg-white/10 font-bold text-sm" title="Next Scene">›</button>
+    </div>
+
+    <!-- CENTER: SINGLE CRISP FORMULA PILL -->
+    <div id="formulaPill" class="glass rounded-xl px-4 py-1.5 flex items-center gap-3 pointer-events-auto shadow-2xl border-cyan-400/30">
+      <span id="sceneBadge" class="text-[11px] font-black uppercase tracking-wider text-amber-400">01 • Parabola</span>
+      <span class="w-px h-4 bg-white/15"></span>
+      <div id="mainFormula" class="text-sm sm:text-base font-bold"></div>
+    </div>
+
+    <!-- RIGHT: SMARTBOARD ACTION BUTTONS -->
+    <div class="glass rounded-xl px-1.5 py-1 flex items-center gap-1 pointer-events-auto shadow-2xl">
+      <button id="hintToggleBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30 transition" title="Toggle Student Concept Hint">💡 Hint</button>
+      <button id="writeBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-300 hover:bg-white/10 transition" title="Smartboard Pen">✏️ Pen</button>
+      <button id="cleanBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-200 hover:bg-white/10 transition" title="Hide Controls for Clean Slide">👁️ Hide</button>
+      <button id="fullBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold text-cyan-300 hover:bg-cyan-400/15 transition" title="Full Smartboard">⛶ Full</button>
+    </div>
+  </header>
+
+  <!-- TINY RESTORE BUTTON WHEN CLEAN SLIDE MODE IS ACTIVE -->
+  <button id="restoreUiBtn" class="hidden absolute top-3 right-3 z-40 glass px-3 py-1.5 rounded-xl text-xs font-bold text-cyan-300 hover:bg-white/10 shadow-xl">
+    👁️ Show Controls
+  </button>
+
+  <!-- FLOATING TELEMETRY CHIP (TOP-LEFT BELOW HEADER, MINIMAL 1-LINE) -->
+  <div id="telemetryChip" class="chrome-el absolute top-14 left-3 z-20 glass rounded-xl px-3 py-1.5 text-xs font-semibold flex items-center gap-3 pointer-events-none"></div>
+
+  <!-- FLOATING STUDENT CONCEPT HINT CARD (MINIMAL 2-LINE EXPLAINER, TOGGLEABLE) -->
+  <div id="hintCard" class="chrome-el absolute top-14 right-3 z-20 glass rounded-2xl px-3.5 py-2.5 w-[310px] max-w-[36%] border-emerald-400/30 shadow-2xl">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <span class="text-[10px] font-black uppercase tracking-wider text-emerald-300">💡 What's Happening</span>
+      <button id="hintLangBtn" class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-white/10 text-amber-300 hover:bg-white/20 transition" title="Switch Hint Language">Hinglish</button>
+    </div>
+    <p id="hintBody" class="text-[12px] text-slate-200 leading-snug m-0"></p>
+    <div id="hintKey" class="mt-1.5 pt-1.5 border-t border-white/10 text-[11.5px] text-amber-300 font-semibold leading-snug katex-sm"></div>
+  </div>
+
+  <!-- FLOATING QUESTION OVERLAY (ONLY IN SCENE 10: VIKAS GUPTA & CENGAGE ARENA) -->
+  <aside id="arenaCard" class="hidden chrome-el absolute top-14 right-3 bottom-16 w-[380px] max-w-[44%] z-30 glass rounded-2xl p-3.5 flex flex-col gap-2.5 overflow-y-auto border-amber-400/30 shadow-2xl"></aside>
+
+  <!-- FLOATING BOTTOM CONTROL DOCK (MINIMAL, CONTEXT-AWARE PER SCENE) -->
+  <footer id="bottomDock" class="chrome-el absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 glass rounded-2xl px-3 py-1.5 flex items-center gap-2.5 max-w-[96%] shadow-2xl"></footer>
+
+  <!-- SMARTBOARD WRITING TOOLBAR (SHOWN WHEN PEN ACTIVE) -->
+  <div id="inkToolbar" class="hidden absolute bottom-16 left-1/2 -translate-x-1/2 z-40 glass border-amber-400/50 rounded-2xl px-3 py-1.5 flex items-center gap-1.5 shadow-2xl">
+    <button data-ink="interact" class="ink-btn px-2 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">🖱️ Drag</button>
+    <button data-ink="pen" class="ink-btn active px-2 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">✏️ Pen</button>
+    <button data-ink="highlighter" class="ink-btn px-2 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">🖍️ Glow</button>
+    <button data-ink="eraser" class="ink-btn px-2 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">🧹 Erase</button>
+    <div class="w-px h-4 bg-white/15 mx-0.5"></div>
+    <button data-col="#f5b700" class="swatch-btn active w-4 h-4 rounded-full bg-amber-400 transition"></button>
+    <button data-col="#00e5ff" class="swatch-btn w-4 h-4 rounded-full bg-cyan-400 transition"></button>
+    <button data-col="#ff2e63" class="swatch-btn w-4 h-4 rounded-full bg-rose-500 transition"></button>
+    <button data-col="#ffffff" class="swatch-btn w-4 h-4 rounded-full bg-white transition"></button>
+    <div class="w-px h-4 bg-white/15 mx-0.5"></div>
+    <button data-sz="3" class="sz-btn px-1.5 py-0.5 rounded text-[11px] font-bold bg-white/10 text-slate-300">S</button>
+    <button data-sz="5" class="sz-btn px-1.5 py-0.5 rounded text-[11px] font-bold bg-cyan-400 text-black">M</button>
+    <button data-sz="9" class="sz-btn px-1.5 py-0.5 rounded text-[11px] font-bold bg-white/10 text-slate-300">L</button>
+    <div class="w-px h-4 bg-white/15 mx-0.5"></div>
+    <button id="undoInkBtn" class="px-2 py-1 rounded-lg text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20">↩</button>
+    <button id="clearInkBtn" class="px-2 py-1 rounded-lg text-xs font-bold bg-rose-500/25 text-rose-300 hover:bg-rose-500/40">🗑</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. SCENE METADATA (10-SCENE FULL PARABOLA CURRICULUM)
+  // =========================================================================
+  const SCENES = [
+    { id: 1, short: '1', title: 'What is Parabola?' },
+    { id: 2, short: '2', title: '4 Forms & Vertex' },
+    { id: 3, short: '3', title: 'Point & Focal Chord' },
+    { id: 4, short: '4', title: 'Tangents' },
+    { id: 5, short: '5', title: 'Optics & Properties' },
+    { id: 6, short: '6', title: 'Director Circle' },
+    { id: 7, short: '7', title: 'Pair & CoC' },
+    { id: 8, short: '8', title: 'Normals & 2a' },
+    { id: 9, short: '9', title: 'Conormal & Evolute' },
+    { id: 10, short: '🏆', title: 'JEE Adv Arena' }
+  ];
+
+  // =========================================================================
+  // 2. CURATED JEE ADVANCED QUESTION BANK (VIKAS GUPTA + CENGAGE / FACULTY)
+  // =========================================================================
+  const SCENE_HINTS = {
+    1: {
+      cone: {
+        hinglish: 'Laser plane jab cone ke slant edge (generator) ke parallel cut karta hai, toh exact <b>Parabola</b> banta hai!',
+        english: 'Slicing a cone with a plane parallel to its slant generator creates an exact <b>Parabola</b>!',
+        key: '⚡ Conic Genesis: Eccentricity $e = 1$'
+      },
+      rope: {
+        hinglish: 'Kapi ke haath mein 2 ropes hain: ek <b>Focus Banana S</b> tak, ek <b>Directrix</b> tak ⊥. Dono barabar ($PS = PM$) rahein tabhi Parabola banta hai!',
+        english: 'Kapi holds two ropes: one to <b>Focus S</b> and one ⊥ to the <b>Directrix</b>. A parabola is the exact path where both stay equal ($PS = PM$)!',
+        key: '⚡ Try <b>Test Off-Curve</b> to see ropes turn red when $PS \\neq PM$.'
+      }
+    },
+    2: {
+      hinglish: 'Linear variable (power 1) aur uska sign decide karta hai parabola kis taraf khulega. Green <b>Vertex (h,k)</b> ko drag karke shift dekho!',
+      english: 'The degree-1 variable and its sign dictate which way the parabola opens. Drag the green <b>Vertex (h,k)</b> anywhere!',
+      key: '⚡ Latus Rectum length is always $4a$ (independent of shift).'
+    },
+    3: {
+      pos: {
+        hinglish: 'Kapi ko kahin bhi drag karo: $S_1 < 0$ matlab <b>Inside</b>, $S_1 = 0$ matlab <b>On Curve</b>, aur $S_1 > 0$ matlab <b>Outside</b>!',
+        english: 'Drag Kapi anywhere: $S_1 < 0$ is <b>Inside</b>, $S_1 = 0$ is <b>On the Curve</b>, and $S_1 > 0$ is <b>Outside</b>.',
+        key: '⚡ Point Test: $S_1 = y_1^2 - 4ax_1$'
+      },
+      focal: {
+        hinglish: 'Focus S se guzarne wali chord $PQ$ par bana green circle hamesha <b>Directrix ko kiss (touch)</b> karta hai!',
+        english: 'The circle drawn on any focal chord $PQ$ as diameter ALWAYS stays tangent to the <b>Directrix</b>!',
+        key: '⚡ $t_1 t_2 = -1$ & Semi-LR $2a$ is Harmonic Mean of $SP, SQ$.'
+      }
+    },
+    4: {
+      hinglish: 'Kapi curve par hoverboard chala raha hai—uski yellow laser line <b>Tangent</b> hai. Do tangents hamesha $T(at_1t_2, a(t_1+t_2))$ par milte hain!',
+      english: 'Kapi rides along the curve on a glowing <b>Tangent</b> laser. Any two tangents meet at $T(at_1t_2,\; a(t_1+t_2))$.',
+      key: '⚡ $x$-coord is GM ($at_1t_2$), $y$-coord is AM ($a(t_1+t_2)$)!'
+    },
+    5: {
+      hinglish: 'Axis ke parallel aane wali har laser ray parabola se bounce hokar seedha <b>Focus Banana S</b> par milti hai (Dish Antenna principle)!',
+      english: 'Every ray parallel to the axis reflects off the parabola directly into <b>Focus S</b>—just like a satellite dish!',
+      key: '⚡ Foot $N \in (x=0)$, Image $S\' \in \text{Directrix}$, $\Delta PQR = 2\Delta T_1T_2T_3$.'
+    },
+    6: {
+      hinglish: 'Kapi <b>Directrix ($x=-a$)</b> par chal raha hai aur uski dono tangents hamesha exact $90^\circ$ par hain—isliye Directrix hi Director Circle hai!',
+      english: 'As Kapi walks along the <b>Directrix ($x=-a$)</b>, both tangents stay locked at $90^\circ$—proving the Directrix IS the Director Circle!',
+      key: '⚡ Perpendicular tangents always meet on $x + a = 0$.'
+    },
+    7: {
+      coc: {
+        hinglish: 'Kapi bahar $P(x_1,y_1)$ se 2 tangents ($SS_1=T^2$) dalta hai; touchpoints ko jodne wali green line <b>Chord of Contact ($T=0$)</b> hai!',
+        english: 'From outside point $P$, Kapi casts a pair of tangents ($SS_1=T^2$); the glowing green bridge is the <b>Chord of Contact ($T=0$)</b>.',
+        key: '⚡ Tap <b>Snap x = −4a</b> to see CoC subtend $90^\circ$ at Vertex!'
+      },
+      mid: {
+        hinglish: 'Kapi ko parabola ke andar drag karo: green chord hamesha Kapi ke point $M(x_1,y_1)$ par exact <b>bisect</b> hoti hai!',
+        english: 'Drag Kapi inside the parabola: the unique green chord is always bisected right at Kapi\'s position $M(x_1,y_1)$!',
+        key: '⚡ Midpoint Chord Equation: $T = S_1$'
+      }
+    },
+    8: {
+      hinglish: 'Kapi tangent ke $90^\circ$ par pink <b>Normal</b> fire karta hai jo curve ko $t_2 = -t_1 - 2/t_1$ par dobara hit karta hai!',
+      english: 'Kapi shoots a <b>Normal</b> perpendicular to the tangent, re-entering at $t_2 = -t_1 - 2/t_1$. Watch the green subnormal stay fixed!',
+      key: '⚡ At $t_1=\pm\sqrt{2}$: $\angle POQ = 90^\circ$ & shortest chord $6\sqrt{3}a$.'
+    },
+    9: {
+      hinglish: 'Kapi ko green <b>Evolute</b> ke andar drag karo: 1 normal se turant <b>3 Real Normals</b> banenge aur violet Circle hamesha <b>Vertex O(0,0)</b> se guzarega!',
+      english: 'Drag Kapi inside the dashed green <b>Evolute</b> to unlock <b>3 concurrent normals</b>—their circle ALWAYS passes through Vertex $O(0,0)$!',
+      key: '⚡ $t_1+t_2+t_3 = 0$ & Centroid $G$ stays locked on $y = 0$.'
+    }
+  };
+
+  const ARENA_QUESTIONS = [
+    {
+      source: 'Vikas Gupta (Black Book) • Ex-1 Q.5',
+      q: 'If $b$ and $c$ are segments of a focal chord of $y^2 = 4ax$, the semi-latus rectum is:',
+      opts: ['$\\dfrac{bc}{b+c}$', '$\\dfrac{2bc}{b+c}$', '$\\dfrac{b+c}{2}$', '$\\sqrt{bc}$'],
+      ans: 1,
+      trick: 'Harmonic Mean Rule: $\\frac{1}{b} + \\frac{1}{c} = \\frac{1}{a} \\implies 2a = \\frac{2bc}{b+c}$.',
+      vis: 'vg_q5'
+    },
+    {
+      source: 'Vikas Gupta (Black Book) • Ex-1 Q.16',
+      q: 'A focal chord of $y^2 = 8(x+2)$ at $60^\\circ$ to $x$-axis has $\\perp$ bisector meeting $x$-axis at $R$. Distance $SR$ from focus is:',
+      opts: ['$\\dfrac{8}{3}$', '$\\dfrac{16\\sqrt{3}}{3}$', '$\\dfrac{16}{3}$', '$8\\sqrt{3}$'],
+      ans: 2,
+      trick: 'Ranker Shortcut: $SR = \\frac{PQ}{2} = 2a\\csc^2\\theta = 2(2)\\cdot\\frac{4}{3} = \\frac{16}{3}$.',
+      vis: 'vg_q16'
+    },
+    {
+      source: 'Vikas Gupta (Black Book) • Ex-1 Q.11',
+      q: 'Tangents at $P, Q$ to $y^2 - 4x - 2y + 5 = 0$ meet at $T$. If $S(2,1)$ has $(SP)(SQ) = 16$, then $ST =$',
+      opts: ['$3$', '$4$', '$5$', 'None'],
+      ans: 1,
+      trick: '$(y-1)^2 = 4(x-1) \\implies S(2,1)$ is Focus! By similarity, $ST = \\sqrt{SP\\cdot SQ} = 4$.',
+      vis: 'vg_q11'
+    },
+    {
+      source: 'Vikas Gupta (Black Book) • Ex-1 Q.17',
+      q: 'Director circle of $(y-2)^2 = 16(x+7)$ touches $(x-1)^2 + (y+1)^2 = r^2$, then $r =$',
+      opts: ['$10$', '$11$', '$12$', 'None'],
+      ans: 2,
+      trick: 'Director circle = Directrix $x = -7-4 = -11$. Radius $r = |1 - (-11)| = 12$.',
+      vis: 'vg_q17'
+    },
+    {
+      source: 'Vikas Gupta (Black Book) • Ex-1 Q.4',
+      q: 'Length of normal chord of $y^2 = 4x$ subtending $90^\\circ$ at the vertex is:',
+      opts: ['$6\\sqrt{3}$', '$7\\sqrt{2}$', '$8\\sqrt{2}$', '$9\\sqrt{2}$'],
+      ans: 0,
+      trick: '$\\angle POQ = 90^\\circ \\iff t_1 = \\pm\\sqrt{2} \\implies L_{\\min} = 6\\sqrt{3}a = 6\\sqrt{3}$.',
+      vis: 'vg_q4'
+    },
+    {
+      source: 'Vikas Gupta (Black Book) • Ex-1 Q.7',
+      q: 'Normals at $P, Q, R$ of $y^2 = 4ax$ concur at $O\'$ with focus $S$. Then $|SP|\\cdot|SQ|\\cdot|SR| =$',
+      opts: ['$a^3$', '$a^2(SO\')$', '$a(SO\')^2$', 'None'],
+      ans: 2,
+      trick: 'Plug $t = i$ into $f(t)=at^3+(2a-h)t-k$: $|SP||SQ||SR| = a|f(i)|^2 = a(SO\')^2$.',
+      vis: 'vg_q7'
+    },
+    {
+      source: 'Vikas Gupta (Black Book) • Ex-4 Q.2',
+      q: 'From $P(12,0)$, 3 normals $PA, PB, PC$ are drawn to $y^2 = 16x$. Area & Circumradius of $\\triangle ABC$ are:',
+      opts: ['$32,\\; 10$', '$24,\\; 16$', '$16,\\; 20$', '$32,\\; 20$'],
+      ans: 0,
+      trick: '$4t(t^2-1)=0 \\implies t=0,\\pm 1$. Vertices $(0,0),(4,\\pm 8) \\implies \\text{Area}=32,\\; R=10$.',
+      vis: 'vg_ex4_q2'
+    },
+    {
+      source: 'Cengage / Bansal Faculty Notes • Classic',
+      q: 'Tangents from any point on $x + 4a = 0$ to $y^2 = 4ax$ have Chord of Contact subtending what angle at Vertex?',
+      opts: ['$45^\\circ$', '$60^\\circ$', '$90^\\circ$', '$120^\\circ$'],
+      ans: 2,
+      trick: 'Homogenize $y^2 = 4ax$ with $yy_1 = 2a(x - 4a)$: coeff of $x^2 + y^2 = 0 \\implies 90^\\circ$!',
+      vis: 'cg_coc90'
+    },
+    {
+      source: 'Cengage / Bansal Faculty Notes • Classic',
+      q: 'Equation of common tangent to both parabolas $y^2 = 4x$ and $x^2 = -32y$ is:',
+      opts: ['$x - 2y + 4 = 0$', '$x + 2y + 4 = 0$', '$2x - y + 4 = 0$', '$x - y + 2 = 0$'],
+      ans: 0,
+      trick: 'Tangent $y=mx+\\frac{1}{m}$ touches $x^2=-32y \\implies m^3 = \\frac{1}{8} \\implies m=\\frac{1}{2} \\implies x-2y+4=0$.',
+      vis: 'cg_commontan'
+    },
+    {
+      source: 'Cengage / Bansal Faculty Notes • Classic',
+      q: 'Locus of mid-point of all focal chords of the parabola $y^2 = 4ax$ is:',
+      opts: ['$y^2 = 2a(x-a)$', '$y^2 = 4a(x-a)$', '$y^2 = a(x-a)$', '$y^2 = 2a(x+a)$'],
+      ans: 0,
+      trick: '$T = S_1$ passes through $(a,0)$: $0 - 2a(a+h) = k^2 - 4ah \\implies k^2 = 2a(h-a)$.',
+      vis: 'cg_midfocal'
+    }
+  ];
+
+  // =========================================================================
+  // 3. STATE
+  // =========================================================================
+  const state = {
+    scene: 1,
+    playing: true,
+    t: 0,
+    uiHidden: false,
+    showHint: true,
+    hintLang: 'hinglish',
+    kapiTrail: [],
+    fullBoard: false,
+    writeOpen: false,
+    cam: { cx: 2.2, cy: 0, scale: 42 },
+
+    s1: { sub: 'rope', a: 2.0, kapiT: 1.25, freeDrag: false, freeX: 3.1, freeY: 5.0, coneRot: 0.4 },
+    s2: { form: 'right', a: 1.8, vx: 0, vy: 0, kapiT: 1.2 },
+    s3: { sub: 'focal', a: 2.0, kapiT: 1.35, ptX: 3.5, ptY: 2.2 },
+    s4: { form: 'param', a: 2.0, t1: 1.2, t2: -0.9, showTwo: true },
+    s5: { a: 2.0, t1: 1.3, t2: -0.8, t3: 0.35, rays: true, foot: true, img: true, area21: false },
+    s6: { a: 2.0, ky: 1.6 },
+    s7: { sub: 'coc', a: 2.0, px: -5.0, py: 2.4, mx: 4.5, my: 2.0 },
+    s8: { a: 2.0, t1: 1.2, showSub: true, showVertex90: true },
+    s9: { a: 1.5, h: 6.2, k: 1.6, showCircle: true, showEvolute: true },
+    s10: { qIdx: 0, picked: {}, showTrick: false }
+  };
+
+  // =========================================================================
+  // 4. KATEX + GRACEFUL PRETTY-MATH FALLBACK
+  // =========================================================================
+  function texToPretty(tex) {
+    let s = tex
+      .replace(/\\text\{([^}]*)\}/g, '$1')
+      .replace(/\\dfrac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+      .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+      .replace(/\\tfrac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+      .replace(/\\sqrt\{([^}]*)\}/g, '√($1)')
+      .replace(/\\Longleftrightarrow|\\iff/g, ' ⇔ ')
+      .replace(/\\Longrightarrow|\\implies/g, ' ⇒ ')
+      .replace(/\\quad|\\;|\\,/g, ' ')
+      .replace(/\\cdot/g, '·')
+      .replace(/\\times/g, '×')
+      .replace(/\\pm/g, '±').replace(/\\neq/g, '≠')
+      .replace(/\\ge/g, '≥')
+      .replace(/\\le/g, '≤')
+      .replace(/\\in/g, '∈')
+      .replace(/\\perp/g, '⊥')
+      .replace(/\\angle/g, '∠')
+      .replace(/\\triangle|\\Delta/g, 'Δ')
+      .replace(/\\theta/g, 'θ')
+      .replace(/\\csc/g, 'csc')
+      .replace(/\\&/g, '&')
+      .replace(/\\left|\\right|\\big|\\Big/g, '')
+      .replace(/\^\{([^}]*)\}/g, '<sup>$1</sup>')
+      .replace(/\^([0-9a-zA-Z°]+)/g, '<sup>$1</sup>')
+      .replace(/_\{([^}]*)\}/g, '<sub>$1</sub>')
+      .replace(/_([0-9a-zA-Z]+)/g, '<sub>$1</sub>')
+      .replace(/[{}]/g, '');
+    return `<span class="font-bold text-slate-100">${s}</span>`;
+  }
+
+  function renderMath(el, tex) {
+    if (!el) return;
+    if (window.katex && typeof window.katex.render === 'function') {
+      try { window.katex.render(tex, el, { displayMode: false, throwOnError: false, strict: false }); return; } catch (e) {}
+    }
+    el.innerHTML = texToPretty(tex);
+  }
+
+  function inlineMath(str) {
+    return str.replace(/\$([^$]+)\$/g, (_, tex) => {
+      if (window.katex && typeof window.katex.renderToString === 'function') {
+        try { return window.katex.renderToString(tex, { displayMode: false, throwOnError: false, strict: false }); } catch (e) {}
+      }
+      return texToPretty(tex);
+    });
+  }
+
+  function fmt(v, d = 2) {
+    if (!Number.isFinite(v)) return '∞';
+    return (Math.abs(v) < 1e-4 ? 0 : v).toFixed(d);
+  }
+
+  function solveDepressedCubic(p, q) {
+    const D = (q * q) / 4 + (p * p * p) / 27;
+    if (D > 1e-9) {
+      const sD = Math.sqrt(D);
+      return [Math.cbrt(-q / 2 + sD) + Math.cbrt(-q / 2 - sD)];
+    } else if (Math.abs(D) <= 1e-9) {
+      if (Math.abs(p) < 1e-9 && Math.abs(q) < 1e-9) return [0, 0, 0];
+      const u = Math.cbrt(-q / 2);
+      return [2 * u, -u, -u].sort((a, b) => a - b);
+    } else {
+      const r = Math.sqrt(-p / 3);
+      const phi = Math.acos(Math.max(-1, Math.min(1, (-q / 2) / (r * r * r))));
+      return [
+        2 * r * Math.cos(phi / 3),
+        2 * r * Math.cos((phi + 2 * Math.PI) / 3),
+        2 * r * Math.cos((phi + 4 * Math.PI) / 3)
+      ].sort((a, b) => a - b);
+    }
+  }
+
+  function circumcircle(p1, p2, p3) {
+    const d = 2 * (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y));
+    if (Math.abs(d) < 1e-6) return null;
+    const a2 = p1.x * p1.x + p1.y * p1.y, b2 = p2.x * p2.x + p2.y * p2.y, c2 = p3.x * p3.x + p3.y * p3.y;
+    const ux = (a2 * (p2.y - p3.y) + b2 * (p3.y - p1.y) + c2 * (p1.y - p2.y)) / d;
+    const uy = (a2 * (p3.x - p2.x) + b2 * (p1.x - p3.x) + c2 * (p2.x - p1.x)) / d;
+    return { x: ux, y: uy, r: Math.hypot(p1.x - ux, p1.y - uy) };
+  }
+
+  // =========================================================================
+  // 5. CANVAS & RESIZE ENGINE
+  // =========================================================================
+  const stageEl = document.getElementById('stage16x9');
+  const mathCanvas = document.getElementById('mathCanvas');
+  const ctx = mathCanvas.getContext('2d');
+  const drawCanvas = document.getElementById('drawCanvas');
+  const dctx = drawCanvas.getContext('2d');
+
+  let W = 1280, H = 720, dpr = window.devicePixelRatio || 1;
+
+  function resizeAll() {
+    const r = stageEl.getBoundingClientRect();
+    if (r.width < 20 || r.height < 20) return;
+    dpr = window.devicePixelRatio || 1;
+    W = r.width; H = r.height;
+    mathCanvas.width = Math.round(W * dpr);
+    mathCanvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    drawCanvas.width = Math.round(W * dpr);
+    drawCanvas.height = Math.round(H * dpr);
+    dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    redrawInk();
+    renderFrame();
+  }
+
+  new ResizeObserver(() => requestAnimationFrame(resizeAll)).observe(stageEl);
+
+  function w2s(wx, wy) {
+    return {
+      x: W * 0.5 + (wx - state.cam.cx) * state.cam.scale,
+      y: H * 0.5 - (wy - state.cam.cy) * state.cam.scale
+    };
+  }
+  function s2w(sx, sy) {
+    return {
+      x: state.cam.cx + (sx - W * 0.5) / state.cam.scale,
+      y: state.cam.cy - (sy - H * 0.5) / state.cam.scale
+    };
+  }
+
+  function resetCamera(sc) {
+    const base = Math.min(W, H) / 16.8;
+    if (sc === 1) state.cam = { cx: 2.2, cy: 0, scale: base * 1.05 };
+    else if (sc === 2) state.cam = { cx: 0, cy: 0, scale: base * 0.95 };
+    else if (sc === 3) state.cam = { cx: 2.5, cy: 0, scale: base * 1.0 };
+    else if (sc === 4) state.cam = { cx: 1.5, cy: 0, scale: base * 0.95 };
+    else if (sc === 5) state.cam = { cx: 2.5, cy: 0, scale: base * 0.95 };
+    else if (sc === 6) state.cam = { cx: 1.5, cy: 0, scale: base * 0.92 };
+    else if (sc === 7) state.cam = { cx: 1.0, cy: 0, scale: base * 0.85 };
+    else if (sc === 8) state.cam = { cx: 4.5, cy: 0, scale: base * 0.82 };
+    else if (sc === 9) state.cam = { cx: 4.0, cy: 0, scale: base * 0.92 };
+    else if (sc === 10) {
+      const vis = ARENA_QUESTIONS[state.s10.qIdx].vis;
+      if (vis === 'vg_ex4_q2') state.cam = { cx: 10.5, cy: 0, scale: base * 0.58 };
+      else if (vis === 'vg_q17') state.cam = { cx: 0, cy: 1, scale: base * 0.42 };
+      else if (vis === 'cg_commontan') state.cam = { cx: 2, cy: -1, scale: base * 0.72 };
+      else state.cam = { cx: 4.2, cy: 0.4, scale: base * 0.82 };
+    }
+  }
+
+  // =========================================================================
+  // 6. KAPI THE MONKEY + GOLDEN BANANA + OBSIDIAN DRAWING PRIMITIVES
+  // =========================================================================
+  function drawBackgroundGrid() {
+    ctx.fillStyle = '#050507';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle cinema spotlight in pure black
+    const g = ctx.createRadialGradient(W * 0.48, H * 0.5, 10, W * 0.48, H * 0.5, Math.max(W, H) * 0.65);
+    g.addColorStop(0, 'rgba(0, 229, 255, 0.045)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const tl = s2w(0, 0), br = s2w(W, H);
+    const step = state.cam.scale < 24 ? 2 : 1;
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = Math.floor(tl.x / step) * step; x <= br.x; x += step) {
+      const sx = w2s(x, 0).x; ctx.moveTo(sx, 0); ctx.lineTo(sx, H);
+    }
+    for (let y = Math.floor(br.y / step) * step; y <= tl.y; y += step) {
+      const sy = w2s(0, y).y; ctx.moveTo(0, sy); ctx.lineTo(W, sy);
+    }
+    ctx.stroke();
+
+    // Crisp Coordinate Axes
+    const o = w2s(0, 0);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, o.y); ctx.lineTo(W, o.y);
+    ctx.moveTo(o.x, 0); ctx.lineTo(o.x, H);
+    ctx.stroke();
+
+    // Axis Labels
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.font = '600 11px JetBrains Mono, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.floor(tl.x / (step * 2)) * step * 2; x <= br.x; x += step * 2) {
+      if (Math.abs(x) < 1e-6) continue;
+      const sx = w2s(x, 0).x;
+      if (sx > 30 && sx < W - 30) ctx.fillText(String(x), sx, Math.min(Math.max(o.y + 6, 48), H - 55));
+    }
+  }
+
+  function drawLineW(x1, y1, x2, y2, color, width = 2.4, dash = [], glow = 0) {
+    const p1 = w2s(x1, y1), p2 = w2s(x2, y2);
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+    if (glow > 0) { ctx.shadowColor = color; ctx.shadowBlur = glow; }
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawInfLine(x0, y0, dx, dy, color, width = 2.2, dash = [], glow = 0) {
+    const n = Math.hypot(dx, dy) || 1;
+    const ux = dx / n, uy = dy / n;
+    drawLineW(x0 - ux * 120, y0 - uy * 120, x0 + ux * 120, y0 + uy * 120, color, width, dash, glow);
+  }
+
+  function drawParabola(a, orient = 'right', vx = 0, vy = 0, color = '#00e5ff', width = 3.6) {
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.shadowColor = color; ctx.shadowBlur = 16;
+    ctx.beginPath();
+    const steps = 220, tMax = 6.5;
+    for (let i = 0; i <= steps; i++) {
+      const t = -tMax + (2 * tMax * i) / steps;
+      let wx, wy;
+      if (orient === 'right') { wx = vx + a * t * t; wy = vy + 2 * a * t; }
+      else if (orient === 'left') { wx = vx - a * t * t; wy = vy + 2 * a * t; }
+      else if (orient === 'up') { wx = vx + 2 * a * t; wy = vy + a * t * t; }
+      else { wx = vx + 2 * a * t; wy = vy - a * t * t; }
+      const p = w2s(wx, wy);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCircleW(cx, cy, r, stroke, fill = null, width = 2.2, dash = []) {
+    const c = w2s(cx, cy), sr = r * state.cam.scale;
+    if (sr <= 0 || sr > 30000) return;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(c.x, c.y, sr, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.setLineDash(dash);
+    ctx.shadowColor = stroke; ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRightAngle(vx, vy, ux, uy, wx, wy, color = '#00e676', sz = 13) {
+    const v = w2s(vx, vy), p1 = w2s(vx + ux, vy + uy), p2 = w2s(vx + wx, vy + wy);
+    const d1x = p1.x - v.x, d1y = p1.y - v.y, l1 = Math.hypot(d1x, d1y) || 1;
+    const d2x = p2.x - v.x, d2y = p2.y - v.y, l2 = Math.hypot(d2x, d2y) || 1;
+    const e1x = (d1x / l1) * sz, e1y = (d1y / l1) * sz;
+    const e2x = (d2x / l2) * sz, e2y = (d2y / l2) * sz;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(v.x + e1x, v.y + e1y);
+    ctx.lineTo(v.x + e1x + e2x, v.y + e1y + e2y);
+    ctx.lineTo(v.x + e2x, v.y + e2y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDot(wx, wy, label, color = '#f5b700', r = 6, off = { x: 10, y: -12 }) {
+    const p = w2s(wx, wy);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#050507'; ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (label) {
+      ctx.font = '700 12px Inter, sans-serif';
+      const lx = p.x + off.x, ly = p.y + off.y;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(5, 5, 8, 0.85)';
+      ctx.beginPath(); ctx.roundRect(lx - 6, ly - 10, tw + 12, 20, 6); ctx.fill();
+      ctx.strokeStyle = color + '80'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx, ly);
+    }
+    ctx.restore();
+  }
+
+  function drawTag(wx, wy, text, border = '#00e5ff', textCol = '#ffffff') {
+    const p = w2s(wx, wy);
+    ctx.save();
+    ctx.font = '700 12px JetBrains Mono, monospace';
+    const tw = ctx.measureText(text).width;
+    ctx.fillStyle = 'rgba(5, 5, 8, 0.9)';
+    ctx.beginPath(); ctx.roundRect(p.x - tw / 2 - 8, p.y - 11, tw + 16, 22, 7); ctx.fill();
+    ctx.strokeStyle = border; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = textCol; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, p.x, p.y);
+    ctx.restore();
+  }
+
+  // GOLDEN BANANA AT FOCUS S
+  function drawBanana(wx, wy, label = 'S(a,0)') {
+    const p = w2s(wx, wy);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    // Pulsing solar halo
+    const pulse = 1 + 0.12 * Math.sin(state.t * 4);
+    ctx.beginPath(); ctx.arc(0, 0, 18 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(245, 183, 0, 0.18)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 183, 0, 0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+    // Crisp banana crescent
+    ctx.rotate(-0.35);
+    ctx.fillStyle = '#facc15';
+    ctx.shadowColor = '#f5b700'; ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(-10, -4);
+    ctx.quadraticCurveTo(0, 12, 12, -5);
+    ctx.quadraticCurveTo(2, 4, -10, -4);
+    ctx.fill();
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(10, -7, 3, 3);
+    ctx.restore();
+
+    if (label) {
+      ctx.save();
+      ctx.font = '800 12px JetBrains Mono, monospace';
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(5,5,8,0.88)';
+      ctx.beginPath(); ctx.roundRect(p.x - tw / 2 - 6, p.y + 18, tw + 12, 20, 6); ctx.fill();
+      ctx.strokeStyle = '#f5b700'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, p.x, p.y + 28);
+      ctx.restore();
+    }
+  }
+
+  // PULSING ENERGY PACKET ALONG A SEGMENT (VISUAL PROOF OF EQUALITY / FLOW)
+  function drawPulseDot(x1, y1, x2, y2, color, phaseOffset = 0) {
+    const u = (state.t * 0.95 + phaseOffset) % 1;
+    const sp = w2s(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = color; ctx.shadowBlur = 14;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // EXPRESSIVE ANIMATED KAPI THE MONKEY (STAR OF EVERY SCENE!)
+  function drawKapi(wx, wy, opts = {}) {
+    const p = w2s(wx, wy);
+    const {
+      label = '',
+      mood = 'happy',      // 'happy' | 'alert' | 'cool'
+      lookAt = null,       // { wx, wy }
+      auraColor = '#00e5ff',
+      prop = null,         // 'board' | 'torch' | null
+      tilt = 0
+    } = opts;
+
+    // Luminous motion comet trail behind Kapi
+    state.kapiTrail.push({ x: p.x, y: p.y, col: auraColor });
+    if (state.kapiTrail.length > 22) state.kapiTrail.shift();
+    if (state.kapiTrail.length > 2) {
+      ctx.save();
+      for (let i = 1; i < state.kapiTrail.length; i++) {
+        const a = state.kapiTrail[i - 1], b = state.kapiTrail[i];
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 80) continue;
+        const frac = i / state.kapiTrail.length;
+        ctx.strokeStyle = auraColor;
+        ctx.globalAlpha = frac * 0.32;
+        ctx.lineWidth = frac * 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const bob = Math.sin(state.t * 4.2) * 2.2;
+    const tailWag = Math.sin(state.t * 5.0) * 0.35;
+    const isBlink = (state.t % 3.6) > 3.46;
+
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+
+    // Interactive draggable glow ring
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fillStyle = auraColor + '22'; ctx.fill();
+    ctx.strokeStyle = auraColor + 'aa'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    ctx.rotate(tilt);
+
+    // Optional futuristic hoverboard under Kapi
+    if (prop === 'board') {
+      ctx.save();
+      ctx.strokeStyle = '#f5b700'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.shadowColor = '#f5b700'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(-20, 17); ctx.lineTo(20, 17); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Animated curling tail
+    ctx.save();
+    ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-10, 6);
+    ctx.bezierCurveTo(-24, 12 + tailWag * 14, -26, -8 + tailWag * 10, -17, -11 + tailWag * 8);
+    ctx.stroke();
+    ctx.restore();
+
+    // Cute ears
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath(); ctx.arc(-15, -4, 6.5, 0, Math.PI * 2); ctx.arc(15, -4, 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(-15, -4, 3.6, 0, Math.PI * 2); ctx.arc(15, -4, 3.6, 0, Math.PI * 2); ctx.fill();
+
+    // Head (rich warm gradient)
+    const hg = ctx.createRadialGradient(-4, -8, 2, 0, 0, 18);
+    hg.addColorStop(0, '#c25e1a'); hg.addColorStop(1, '#78350f');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(0, -3, 15.5, 0, Math.PI * 2); ctx.fill();
+
+    // Hair tuft
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.quadraticCurveTo(4, -24, 7, -19); ctx.stroke();
+
+    // Cream monkey face mask
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(-5, -5, 7, 0, Math.PI * 2);
+    ctx.arc(5, -5, 7, 0, Math.PI * 2);
+    ctx.ellipse(0, 3, 11.5, 8.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye pupils tracking target!
+    let ex = 0, ey = 0;
+    if (lookAt) {
+      const lp = w2s(lookAt.wx, lookAt.wy);
+      const ang = Math.atan2(lp.y - p.y, lp.x - p.x);
+      ex = Math.cos(ang) * 1.8; ey = Math.sin(ang) * 1.8;
+    }
+    // Cute little monkey torso & paws
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath(); ctx.ellipse(0, 12, 9.5, 7.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.ellipse(0, 12.5, 5.5, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    // Paws
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath(); ctx.arc(-9.5, 11, 3.2, 0, Math.PI * 2); ctx.arc(9.5, 11, 3.2, 0, Math.PI * 2); ctx.fill();
+
+    if (isBlink) {
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-2, -5); ctx.moveTo(2, -5); ctx.lineTo(8, -5); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-5, -5, 3.6, 0, Math.PI * 2); ctx.arc(5, -5, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(-5 + ex, -5 + ey, 2.0, 0, Math.PI * 2); ctx.arc(5 + ex, -5 + ey, 2.0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-5.6 + ex, -5.8 + ey, 0.7, 0, Math.PI * 2); ctx.arc(4.4 + ex, -5.8 + ey, 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Expression (mouth)
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (mood === 'alert') {
+      ctx.fillStyle = '#ef4444';
+      ctx.arc(0, 4.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.arc(0, 2.2, 5.2, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+
+    // Laser torch prop
+    if (prop === 'torch') {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(12, 2, 10, 5);
+      ctx.fillStyle = '#00e676';
+      ctx.beginPath(); ctx.arc(23, 4.5, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Clean coordinate badge above Kapi
+    if (label) {
+      ctx.save();
+      ctx.font = '800 11.5px JetBrains Mono, monospace';
+      const tw = ctx.measureText(label).width;
+      const ly = p.y - 34;
+      ctx.fillStyle = 'rgba(5, 5, 8, 0.9)';
+      ctx.beginPath(); ctx.roundRect(p.x - tw / 2 - 7, ly - 10, tw + 14, 20, 6); ctx.fill();
+      ctx.strokeStyle = auraColor; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, p.x, ly);
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 7. 10-SCENE RENDERERS
+  // =========================================================================
+  let handles = [];
+
+  function renderFrame() {
+    handles = [];
+    drawBackgroundGrid();
+
+    const sc = state.scene;
+    if (sc === 1) renderScene1();
+    else if (sc === 2) renderScene2();
+    else if (sc === 3) renderScene3();
+    else if (sc === 4) renderScene4();
+    else if (sc === 5) renderScene5();
+    else if (sc === 6) renderScene6();
+    else if (sc === 7) renderScene7();
+    else if (sc === 8) renderScene8();
+    else if (sc === 9) renderScene9();
+    else if (sc === 10) renderScene10();
+
+    updateHeaderAndTelemetry();
+  }
+
+  // --- SCENE 1: WHAT IS A PARABOLA? (3D CONE SLICE + KAPI'S ROPE LAW) ---
+  function renderScene1() {
+    const { sub, a, kapiT, freeDrag, freeX, freeY, coneRot } = state.s1;
+
+    if (sub === 'cone') {
+      // Procedural 3D Rotating Cone + Laser Plane Parallel to Generator -> Glowing Parabola!
+      ctx.fillStyle = '#050507';
+      ctx.fillRect(0, 0, W, H);
+      const cx = W * 0.5, cy = H * 0.52;
+      const R = Math.min(W, H) * 0.25;
+      const Hc = Math.min(W, H) * 0.34;
+      const rot = coneRot;
+      const tilt = 0.34;
+
+      function proj(x, y, z) {
+        const xr = x * Math.cos(rot) - z * Math.sin(rot);
+        const zr = x * Math.sin(rot) + z * Math.cos(rot);
+        const yr = y * Math.cos(tilt) - zr * Math.sin(tilt);
+        return { x: cx + xr, y: cy - yr };
+      }
+
+      // Draw Cone Wireframe Ribs
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
+      ctx.lineWidth = 1.3;
+      const ribs = 24;
+      for (let i = 0; i < ribs; i++) {
+        const ang = (i / ribs) * Math.PI * 2;
+        const b = proj(R * Math.cos(ang), -Hc * 0.65, R * Math.sin(ang));
+        const apex = proj(0, Hc * 0.72, 0);
+        ctx.beginPath(); ctx.moveTo(apex.x, apex.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      // Base ellipse
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 64; i++) {
+        const ang = (i / 64) * Math.PI * 2;
+        const p = proj(R * Math.cos(ang), -Hc * 0.65, R * Math.sin(ang));
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+
+      // Highlighted Slant Generator (parallel to cutting plane!)
+      const gTop = proj(0, Hc * 0.72, 0);
+      const gBot = proj(-R, -Hc * 0.65, 0);
+      ctx.strokeStyle = '#f5b700'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(gTop.x, gTop.y); ctx.lineTo(gBot.x, gBot.y); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Translucent Laser Cutting Plane (parallel to generator)
+      const pl1 = proj(-R * 0.35, Hc * 0.35, -R * 1.15);
+      const pl2 = proj(-R * 0.35, Hc * 0.35, R * 1.15);
+      const pl3 = proj(R * 0.95, -Hc * 0.82, R * 1.15);
+      const pl4 = proj(R * 0.95, -Hc * 0.82, -R * 1.15);
+      ctx.fillStyle = 'rgba(0, 230, 118, 0.13)';
+      ctx.strokeStyle = '#00e676'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pl1.x, pl1.y); ctx.lineTo(pl2.x, pl2.y); ctx.lineTo(pl3.x, pl3.y); ctx.lineTo(pl4.x, pl4.y); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Glowing Parabolic Intersection Curve on the Cone!
+      ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 4.5;
+      ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 18;
+      ctx.beginPath();
+      const paraPts = [];
+      for (let i = -30; i <= 30; i++) {
+        const u = i / 30; // -1..1
+        const z = u * R * 0.86;
+        const y = Hc * 0.12 - u * u * Hc * 0.77;
+        const x = 0.02 * R + u * u * R * 0.62;
+        const pt = proj(x, y, z);
+        paraPts.push(pt);
+        if (i === -30) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Kapi surfing along the 3D parabolic slice!
+      const idx = Math.floor(((Math.sin(state.t * 1.3) + 1) / 2) * (paraPts.length - 1));
+      const kp = paraPts[idx];
+      const kw = s2w(kp.x, kp.y);
+      drawKapi(kw.x, kw.y, { label: 'Parabola Slice!', auraColor: '#00e676', prop: 'board' });
+      return;
+    }
+
+    // 1B: Kapi's Focus-Directrix Rope Law (|PS| = |PM|)
+    drawInfLine(-a, 0, 0, 1, '#ff2e63', 2.6, [9, 6], 10);
+    drawTag(-a, 4.4, `Directrix: x = -${fmt(a, 1)}`, '#ff2e63', '#fda4af');
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+
+    const S = { x: a, y: 0 };
+    const kx = freeDrag ? freeX : a * kapiT * kapiT;
+    const ky = freeDrag ? freeY : 2 * a * kapiT;
+    const ps = Math.hypot(kx - S.x, ky - S.y);
+    const pm = Math.abs(kx - (-a));
+    const onCurve = Math.abs(ps - pm) < 0.16;
+
+    // Two live elastic measuring ropes!
+    const ropeCol1 = onCurve ? '#f5b700' : '#ff2e63';
+    const ropeCol2 = onCurve ? '#00e676' : '#ff2e63';
+    drawLineW(kx, ky, S.x, S.y, ropeCol1, 3.2, [], 10);
+    drawLineW(kx, ky, -a, ky, ropeCol2, 3.2, [], 10);
+    drawRightAngle(-a, ky, kx + a, 0, 0, 1, ropeCol2, 12);
+
+    // Synchronized light pulses racing down BOTH ropes to visually prove PS = PM!
+    drawPulseDot(kx, ky, S.x, S.y, ropeCol1, 0);
+    drawPulseDot(kx, ky, -a, ky, ropeCol2, 0);
+    drawTag((kx + S.x) / 2 + 0.65, (ky + S.y) / 2, `PS = ${fmt(ps)}`, ropeCol1, '#fde047');
+    drawTag((kx - a) / 2, ky - 0.62, `PM = ${fmt(pm)}`, ropeCol2, onCurve ? '#6ee7b7' : '#fda4af');
+
+    drawDot(0, 0, 'V(0,0)', '#94a3b8', 5, { x: -48, y: 14 });
+    drawDot(-a, ky, 'M', ropeCol2, 5.5, { x: -24, y: -10 });
+    drawBanana(S.x, S.y, `S(${fmt(a, 1)}, 0)`);
+    drawKapi(kx, ky, {
+      label: onCurve ? `Kapi ✓ (e = 1)` : `Off Curve! e = ${fmt(ps / Math.max(0.01, pm))}`,
+      mood: onCurve ? 'happy' : 'alert',
+      lookAt: { wx: S.x, wy: S.y },
+      auraColor: onCurve ? '#00e676' : '#ff2e63'
+    });
+    handles.push({ id: 's1_kapi', wx: kx, wy: ky, r: 28 });
+  }
+
+  // --- SCENE 2: 4 STANDARD FORMS & SHIFTED VERTEX (h, k) ---
+  function renderScene2() {
+    const { form, a, vx, vy, kapiT } = state.s2;
+    const S = form === 'right' ? { x: vx + a, y: vy }
+            : form === 'left'  ? { x: vx - a, y: vy }
+            : form === 'up'    ? { x: vx, y: vy + a }
+            : { x: vx, y: vy - a };
+
+    // Directrix
+    if (form === 'right') drawInfLine(vx - a, vy, 0, 1, '#ff2e63', 2.4, [8, 6]);
+    else if (form === 'left') drawInfLine(vx + a, vy, 0, 1, '#ff2e63', 2.4, [8, 6]);
+    else if (form === 'up') drawInfLine(vx, vy - a, 1, 0, '#ff2e63', 2.4, [8, 6]);
+    else drawInfLine(vx, vy + a, 1, 0, '#ff2e63', 2.4, [8, 6]);
+
+    // Latus Rectum (4a)
+    if (form === 'right' || form === 'left') {
+      drawLineW(S.x, vy - 2 * a, S.x, vy + 2 * a, '#a78bfa', 2.6, [6, 4], 8);
+      drawDot(S.x, vy + 2 * a, `LR = 4a = ${fmt(4 * a, 1)}`, '#a78bfa', 5);
+      drawDot(S.x, vy - 2 * a, '', '#a78bfa', 5);
+    } else {
+      drawLineW(vx - 2 * a, S.y, vx + 2 * a, S.y, '#a78bfa', 2.6, [6, 4], 8);
+      drawDot(vx + 2 * a, S.y, `LR = 4a = ${fmt(4 * a, 1)}`, '#a78bfa', 5);
+      drawDot(vx - 2 * a, S.y, '', '#a78bfa', 5);
+    }
+
+    drawParabola(a, form, vx, vy, '#00e5ff', 3.6);
+
+    const kp = form === 'right' ? { x: vx + a * kapiT * kapiT, y: vy + 2 * a * kapiT }
+             : form === 'left'  ? { x: vx - a * kapiT * kapiT, y: vy + 2 * a * kapiT }
+             : form === 'up'    ? { x: vx + 2 * a * kapiT, y: vy + a * kapiT * kapiT }
+             : { x: vx + 2 * a * kapiT, y: vy - a * kapiT * kapiT };
+
+    drawDot(vx, vy, `Vertex(${fmt(vx,1)},${fmt(vy,1)})`, '#00e676', 7, { x: -75, y: 18 });
+    drawBanana(S.x, S.y, `S(${fmt(S.x,1)},${fmt(S.y,1)})`);
+    drawKapi(kp.x, kp.y, { label: `Kapi`, lookAt: { wx: S.x, wy: S.y }, auraColor: '#00e5ff', prop: 'board' });
+    handles.push({ id: 's2_v', wx: vx, wy: vy, r: 22 });
+    handles.push({ id: 's2_kapi', wx: kp.x, wy: kp.y, r: 28 });
+  }
+
+  // --- SCENE 3: POSITION OF POINT (S1) & FOCAL CHORD ---
+  function renderScene3() {
+    const { sub, a, kapiT, ptX, ptY } = state.s3;
+    drawInfLine(-a, 0, 0, 1, '#ff2e63', 2.4, [8, 6]);
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+    const S = { x: a, y: 0 };
+
+    if (sub === 'pos') {
+      const s1Val = ptY * ptY - 4 * a * ptX;
+      const status = Math.abs(s1Val) < 0.35 ? 'ON PARABOLA (S₁ = 0)' : (s1Val < 0 ? 'INSIDE (S₁ < 0)' : 'OUTSIDE (S₁ > 0)');
+      const col = Math.abs(s1Val) < 0.35 ? '#00e5ff' : (s1Val < 0 ? '#00e676' : '#ff2e63');
+      drawBanana(S.x, S.y, `S(${fmt(a,1)},0)`);
+      drawKapi(ptX, ptY, { label: status, auraColor: col, mood: s1Val > 0.35 ? 'alert' : 'happy', lookAt: { wx: S.x, wy: S.y } });
+      handles.push({ id: 's3_pt', wx: ptX, wy: ptY, r: 28 });
+    } else {
+      const t1 = Math.abs(kapiT) < 0.3 ? (kapiT >= 0 ? 0.3 : -0.3) : kapiT;
+      const t2 = -1 / t1;
+      const P = { x: a * t1 * t1, y: 2 * a * t1 };
+      const Q = { x: a * t2 * t2, y: 2 * a * t2 };
+      const mid = { x: (P.x + Q.x) / 2, y: (P.y + Q.y) / 2 };
+      const rad = Math.hypot(P.x - Q.x, P.y - Q.y) / 2;
+
+      // Circle on focal chord as diameter ALWAYS touches Directrix!
+      drawCircleW(mid.x, mid.y, rad, '#00e676', 'rgba(0, 230, 118, 0.08)', 2.4, [6, 4]);
+      drawDot(-a, mid.y, 'Touches Directrix!', '#00e676', 6, { x: -135, y: 0 });
+      drawLineW(P.x, P.y, S.x, S.y, '#f5b700', 3.6, [], 10);
+      drawLineW(S.x, S.y, Q.x, Q.y, '#ff2e63', 3.6, [], 10);
+      drawPulseDot(P.x, P.y, S.x, S.y, '#f5b700', 0);
+      drawPulseDot(S.x, S.y, Q.x, Q.y, '#ff2e63', 0.5);
+      drawDot(Q.x, Q.y, `Q(t₂=${fmt(t2)})`, '#ff2e63', 7);
+      drawBanana(S.x, S.y, `S`);
+      drawKapi(P.x, P.y, { label: `P(t₁=${fmt(t1)})`, lookAt: { wx: Q.x, wy: Q.y }, auraColor: '#f5b700' });
+      handles.push({ id: 's3_kapi', wx: P.x, wy: P.y, r: 28 });
+    }
+  }
+
+  // --- SCENE 4: TANGENTS (POINT, SLOPE, PARAMETRIC) ---
+  function renderScene4() {
+    const { a, t1, t2, showTwo } = state.s4;
+    drawInfLine(-a, 0, 0, 1, '#ff2e63', 2, [8, 6]);
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+    const P = { x: a * t1 * t1, y: 2 * a * t1 };
+    const tilt = -Math.atan2(1, t1);
+    drawInfLine(P.x, P.y, t1, 1, '#f5b700', 2.8, [], 10);
+
+    if (showTwo) {
+      const Q = { x: a * t2 * t2, y: 2 * a * t2 };
+      const T = { x: a * t1 * t2, y: a * (t1 + t2) };
+      drawInfLine(Q.x, Q.y, t2, 1, '#ff2e63', 2.6, [], 8);
+      drawLineW(a, 0, T.x, T.y, '#00e676', 2.2, [5, 4]);
+      drawDot(Q.x, Q.y, `Q(t₂=${fmt(t2)})`, '#ff2e63', 7);
+      drawDot(T.x, T.y, `T(${fmt(T.x,1)}, ${fmt(T.y,1)})`, '#00e676', 7.5, { x: -115, y: -14 });
+      handles.push({ id: 's4_q', wx: Q.x, wy: Q.y, r: 22 });
+    }
+    drawBanana(a, 0, `S`);
+    drawKapi(P.x, P.y, { label: `P(t₁=${fmt(t1)})`, prop: 'board', tilt, auraColor: '#f5b700', lookAt: { wx: a, wy: 0 } });
+    handles.push({ id: 's4_p', wx: P.x, wy: P.y, r: 28 });
+  }
+
+  // --- SCENE 5: OPTICAL REFLECTION & TANGENT PROPERTIES ---
+  function renderScene5() {
+    const { a, t1, t2, t3, rays, foot, img, area21 } = state.s5;
+    drawInfLine(-a, 0, 0, 1, '#ff2e63', 2, [8, 6]);
+    drawInfLine(0, 0, 0, 1, 'rgba(255,255,255,0.28)', 1.8, [4, 4]);
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+    const S = { x: a, y: 0 };
+    const P = { x: a * t1 * t1, y: 2 * a * t1 };
+
+    if (area21) {
+      const Q = { x: a * t2 * t2, y: 2 * a * t2 }, R = { x: a * t3 * t3, y: 2 * a * t3 };
+      const T12 = { x: a * t1 * t2, y: a * (t1 + t2) };
+      const T23 = { x: a * t2 * t3, y: a * (t2 + t3) };
+      const T31 = { x: a * t3 * t1, y: a * (t3 + t1) };
+      const pP = w2s(P.x, P.y), pQ = w2s(Q.x, Q.y), pR = w2s(R.x, R.y);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.16)'; ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(pP.x, pP.y); ctx.lineTo(pQ.x, pQ.y); ctx.lineTo(pR.x, pR.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const s1 = w2s(T12.x, T12.y), s2 = w2s(T23.x, T23.y), s3 = w2s(T31.x, T31.y);
+      ctx.fillStyle = 'rgba(245, 183, 0, 0.24)'; ctx.strokeStyle = '#f5b700'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.lineTo(s3.x, s3.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      drawDot(Q.x, Q.y, 'Q', '#ff2e63', 6);
+      drawDot(R.x, R.y, 'R', '#a78bfa', 6);
+      drawTag(1.5, 0, 'ΔPQR = 2 · ΔT₁T₂T₃', '#f5b700', '#fde047');
+    } else {
+      drawInfLine(P.x, P.y, t1, 1, '#f5b700', 2.4, [], 8);
+      if (rays) {
+        const ts = [-1.7, -1.0, 1.0, 1.7];
+        const pulse = (state.t * 1.15) % 1;
+        ts.forEach((rt, i) => {
+          const rx = a * rt * rt, ry = 2 * a * rt, sx = Math.max(rx + 6, 12);
+          drawLineW(sx, ry, rx, ry, 'rgba(0, 230, 118, 0.4)', 1.8);
+          drawLineW(rx, ry, S.x, S.y, 'rgba(245, 183, 0, 0.5)', 1.8);
+          const ph = (pulse + i * 0.22) % 1;
+          const px = ph < 0.5 ? sx + (rx - sx) * (ph * 2) : rx + (S.x - rx) * ((ph - 0.5) * 2);
+          const py = ph < 0.5 ? ry : ry + (S.y - ry) * ((ph - 0.5) * 2);
+          const sp = w2s(px, py);
+          ctx.save(); ctx.beginPath(); ctx.arc(sp.x, sp.y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = ph < 0.5 ? '#00e676' : '#fde047';
+          ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12; ctx.fill(); ctx.restore();
+        });
+        // Kapi's main laser ray!
+        drawLineW(P.x + 8, P.y, P.x, P.y, '#00e676', 3.2, [], 10);
+        drawLineW(P.x, P.y, S.x, S.y, '#fde047', 3.2, [], 10);
+      }
+      if (foot) {
+        const N = { x: 0, y: a * t1 };
+        drawLineW(S.x, S.y, N.x, N.y, '#a78bfa', 2.2, [5, 4]);
+        drawRightAngle(N.x, N.y, S.x - N.x, S.y - N.y, t1, 1, '#a78bfa', 11);
+        drawDot(N.x, N.y, 'Foot N ∈ x=0', '#a78bfa', 6, { x: 10, y: -12 });
+      }
+      if (img) {
+        const Sp = { x: -a, y: 2 * a * t1 };
+        drawLineW(0, a * t1, Sp.x, Sp.y, '#ff2e63', 2.2, [5, 4]);
+        drawDot(Sp.x, Sp.y, "Image S' ∈ Directrix", '#ff2e63', 6, { x: -140, y: -12 });
+      }
+    }
+
+    drawBanana(S.x, S.y, 'Focus S');
+    drawKapi(P.x, P.y, { label: `P(t=${fmt(t1)})`, prop: 'torch', auraColor: '#00e676', lookAt: { wx: S.x, wy: S.y } });
+    handles.push({ id: 's5_p', wx: P.x, wy: P.y, r: 28 });
+  }
+
+  // --- SCENE 6: DIRECTOR CIRCLE (DIRECTRIX x = -a) ---
+  function renderScene6() {
+    const { a, ky } = state.s6;
+    drawInfLine(-a, 0, 0, 1, '#00e676', 3.4, [], 14);
+    drawTag(-a, 4.6, 'DIRECTOR CIRCLE = DIRECTRIX (x = -a)', '#00e676', '#6ee7b7');
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+
+    // Kapi stands at (-a, ky) on Directrix! Solve t^2 - (ky/a)t - 1 = 0
+    const b = ky / a;
+    const t1 = (b + Math.sqrt(b * b + 4)) / 2;
+    const t2 = -1 / t1;
+    const P = { x: a * t1 * t1, y: 2 * a * t1 };
+    const Q = { x: a * t2 * t2, y: 2 * a * t2 };
+
+    drawLineW(-a, ky, P.x, P.y, '#f5b700', 3.2, [], 12);
+    drawLineW(-a, ky, Q.x, Q.y, '#f5b700', 3.2, [], 12);
+    drawLineW(P.x, P.y, Q.x, Q.y, 'rgba(0, 229, 255, 0.5)', 2, [6, 4]);
+    drawRightAngle(-a, ky, P.x + a, P.y - ky, Q.x + a, Q.y - ky, '#00e676', 16);
+
+    drawDot(P.x, P.y, `P(t₁=${fmt(t1)})`, '#00e5ff', 6.5);
+    drawDot(Q.x, Q.y, `Q(t₂=${fmt(t2)})`, '#00e5ff', 6.5);
+    drawBanana(a, 0, 'S(a,0)');
+    drawKapi(-a, ky, { label: '90° Tangents!', auraColor: '#00e676', lookAt: { wx: a, wy: 0 } });
+    handles.push({ id: 's6_kapi', wx: -a, wy: ky, r: 28 });
+  }
+
+  // --- SCENE 7: PAIR OF TANGENTS (SS1 = T^2), CHORD OF CONTACT (T=0), MIDPOINT (T=S1) ---
+  function renderScene7() {
+    const { sub, a, px, py, mx, my } = state.s7;
+    drawInfLine(-a, 0, 0, 1, 'rgba(255,46,99,0.5)', 1.8, [7, 6]);
+    drawInfLine(-4 * a, 0, 0, 1, 'rgba(167,139,250,0.5)', 1.8, [6, 5]);
+    drawTag(-4 * a, 4.6, 'x = -4a (90° CoC Line)', '#a78bfa', '#ddd6fe');
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+
+    if (sub === 'coc') {
+      // Tangents from external P(px, py): a*t^2 - py*t + px = 0 (real if py^2 > 4*a*px)
+      const disc = py * py - 4 * a * px;
+      if (disc > 0.05) {
+        const sD = Math.sqrt(disc);
+        const t1 = (py + sD) / (2 * a), t2 = (py - sD) / (2 * a);
+        const A = { x: a * t1 * t1, y: 2 * a * t1 }, B = { x: a * t2 * t2, y: 2 * a * t2 };
+        drawLineW(px, py, A.x, A.y, '#f5b700', 2.8, [], 10);
+        drawLineW(px, py, B.x, B.y, '#f5b700', 2.8, [], 10);
+        drawLineW(A.x, A.y, B.x, B.y, '#00e676', 3.6, [], 12);
+        drawDot(A.x, A.y, 'A', '#00e676', 6);
+        drawDot(B.x, B.y, 'B', '#00e676', 6);
+        drawTag((A.x + B.x) / 2, (A.y + B.y) / 2, 'Chord of Contact (T = 0)', '#00e676', '#6ee7b7');
+
+        if (Math.abs(px + 4 * a) < 0.25) {
+          drawLineW(0, 0, A.x, A.y, '#a78bfa', 2.2);
+          drawLineW(0, 0, B.x, B.y, '#a78bfa', 2.2);
+          drawRightAngle(0, 0, A.x, A.y, B.x, B.y, '#fde047', 15);
+          drawTag(1.8, -0.8, '∠AOB = 90°!', '#fde047', '#fde047');
+        }
+      }
+      drawDot(0, 0, 'O(0,0)', '#94a3b8', 5, { x: -46, y: 14 });
+      drawKapi(px, py, {
+        label: disc > 0.05 ? `P(${fmt(px,1)}, ${fmt(py,1)})` : 'Move Outside!',
+        mood: disc > 0.05 ? 'happy' : 'alert',
+        auraColor: disc > 0.05 ? '#f5b700' : '#ff2e63',
+        lookAt: { wx: a, wy: 0 }
+      });
+      handles.push({ id: 's7_p', wx: px, wy: py, r: 28 });
+    } else {
+      // Midpoint Chord T = S1 from inside point M(mx, my)
+      const inside = my * my < 4 * a * mx - 0.1;
+      if (inside) {
+        // Chord: y*my - 2a(x + mx) = my^2 - 4a*mx => y = (2a/my)(x - mx) + my
+        // Intersection with y^2 = 4ax: y^2 - 2*my*y + (2*my^2 - 4a*mx) = 0
+        const d = Math.sqrt(Math.max(0, 4 * a * mx - my * my));
+        const y1 = my + d, y2 = my - d;
+        const x1 = (y1 * y1) / (4 * a), x2 = (y2 * y2) / (4 * a);
+        drawLineW(x1, y1, x2, y2, '#00e676', 3.4, [], 12);
+        drawDot(x1, y1, 'A', '#00e676', 6);
+        drawDot(x2, y2, 'B', '#00e676', 6);
+      }
+      drawKapi(mx, my, {
+        label: inside ? `Midpoint M(${fmt(mx,1)},${fmt(my,1)})` : 'Move Inside!',
+        mood: inside ? 'happy' : 'alert',
+        auraColor: inside ? '#00e676' : '#ff2e63'
+      });
+      handles.push({ id: 's7_m', wx: mx, wy: my, r: 28 });
+    }
+  }
+
+  // --- SCENE 8: NORMALS, 90° AT VERTEX & CONSTANT SUBNORMAL 2a ---
+  function renderScene8() {
+    const { a, t1, showSub, showVertex90 } = state.s8;
+    const t = Math.abs(t1) < 0.25 ? (t1 >= 0 ? 0.25 : -0.25) : t1;
+    const t2 = -t - 2 / t;
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+
+    const P = { x: a * t * t, y: 2 * a * t };
+    const Q = { x: a * t2 * t2, y: 2 * a * t2 };
+    const G = { x: 2 * a + a * t * t, y: 0 };
+
+    drawInfLine(P.x, P.y, t, 1, 'rgba(245,183,0,0.4)', 1.8, [6, 5]);
+    drawLineW(P.x, P.y, Q.x, Q.y, '#ff2e63', 3.4, [], 12);
+    drawRightAngle(P.x, P.y, t, 1, 1, -t, '#f5b700', 12);
+
+    if (showVertex90) {
+      drawLineW(0, 0, P.x, P.y, 'rgba(0,230,118,0.55)', 2);
+      drawLineW(0, 0, Q.x, Q.y, 'rgba(0,230,118,0.55)', 2);
+      if (Math.abs(Math.abs(t) - Math.SQRT2) < 0.06) {
+        drawRightAngle(0, 0, P.x, P.y, Q.x, Q.y, '#fde047', 16);
+        drawTag(2.6, 1.0, '∠POQ = 90° • L_min = 6√3 a', '#fde047', '#fde047');
+      }
+    }
+    if (showSub) {
+      drawLineW(P.x, P.y, P.x, 0, 'rgba(255,255,255,0.35)', 1.8, [4, 4]);
+      drawLineW(P.x, 0, G.x, 0, '#00e676', 6, [], 12);
+      drawTag((P.x + G.x) / 2, -0.75, `Subnormal = 2a = ${fmt(2 * a, 1)} (CONST!)`, '#00e676', '#6ee7b7');
+      drawDot(G.x, 0, 'G', '#00e676', 5.5);
+    }
+
+    drawDot(0, 0, 'O(0,0)', '#94a3b8', 5, { x: -46, y: 14 });
+    drawDot(Q.x, Q.y, `Q(t₂=${fmt(t2)})`, '#ff2e63', 7);
+    drawKapi(P.x, P.y, { label: `P(t₁=${fmt(t)})`, prop: 'board', auraColor: '#ff2e63', lookAt: { wx: Q.x, wy: Q.y } });
+    handles.push({ id: 's8_p', wx: P.x, wy: P.y, r: 28 });
+  }
+
+  // --- SCENE 9: CONORMAL POINTS & EVOLUTE (27ay^2 = 4(x-2a)^3) ---
+  function renderScene9() {
+    const { a, h, k, showCircle, showEvolute } = state.s9;
+    if (showEvolute) {
+      ctx.save();
+      const xMax = 18, steps = 140;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const x = 2 * a + ((xMax - 2 * a) * i) / steps;
+        const y = Math.sqrt((4 * Math.pow(x - 2 * a, 3)) / (27 * a));
+        const p = w2s(x, y);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const x = 2 * a + ((xMax - 2 * a) * i) / steps;
+        const y = -Math.sqrt((4 * Math.pow(x - 2 * a, 3)) / (27 * a));
+        const p = w2s(x, y);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(0, 230, 118, 0.11)'; ctx.fill();
+      ctx.strokeStyle = '#00e676'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 5]); ctx.stroke();
+      ctx.restore();
+      drawDot(2 * a, 0, 'Cusp (2a,0)', '#00e676', 5.5, { x: -45, y: -22 });
+    }
+
+    drawParabola(a, 'right', 0, 0, '#00e5ff', 3.6);
+    const roots = solveDepressedCubic((2 * a - h) / a, -k / a);
+    const feet = roots.map(t => ({ t, x: a * t * t, y: 2 * a * t }));
+
+    if (showCircle && feet.length === 3) {
+      const cc = circumcircle(feet[0], feet[1], feet[2]);
+      if (cc) drawCircleW(cc.x, cc.y, cc.r, '#a78bfa', 'rgba(167,139,250,0.08)', 2.5);
+    }
+
+    const cols = ['#f5b700', '#ff2e63', '#00e676'];
+    feet.forEach((ft, i) => {
+      drawLineW(h, k, ft.x, ft.y, cols[i % 3], 2.6, [], 10);
+      drawDot(ft.x, ft.y, `${['P', 'Q', 'R'][i]}(${fmt(ft.t, 1)})`, cols[i % 3], 6.5);
+    });
+
+    if (feet.length === 3) {
+      const gx = (feet[0].x + feet[1].x + feet[2].x) / 3;
+      drawDot(gx, 0, `Centroid G(${fmt(gx,1)}, 0)`, '#f472b6', 6, { x: 8, y: 16 });
+    }
+
+    if (feet.length === 3) {
+      drawCircleW(0, 0, 0.42 + 0.12 * Math.sin(state.t * 5), '#fde047', 'rgba(253,224,71,0.12)', 2);
+    }
+    drawDot(0, 0, 'O(0,0) ∈ Circle!', '#ffffff', 6, { x: -108, y: 16 });
+    drawBanana(a, 0, 'S');
+    drawKapi(h, k, {
+      label: feet.length === 3 ? `3 Normals! O'(${fmt(h,1)},${fmt(k,1)})` : `1 Normal O'(${fmt(h,1)},${fmt(k,1)})`,
+      auraColor: feet.length === 3 ? '#00e676' : '#ff2e63',
+      mood: feet.length === 3 ? 'happy' : 'alert',
+      lookAt: { wx: a, wy: 0 }
+    });
+    handles.push({ id: 's9_o', wx: h, wy: k, r: 28 });
+  }
+
+  // --- SCENE 10: VIKAS GUPTA & CENGAGE LIVE ANIMATED ARENA ---
+  function renderScene10() {
+    const q = ARENA_QUESTIONS[state.s10.qIdx];
+    const vis = q.vis;
+
+    if (vis === 'vg_q5') {
+      const a = 2, t1 = 1.35 + 0.35 * Math.sin(state.t), t2 = -1 / t1;
+      drawParabola(a, 'right', 0, 0, '#00e5ff', 3.4);
+      const P = { x: a * t1 * t1, y: 2 * a * t1 }, Q = { x: a * t2 * t2, y: 2 * a * t2 };
+      drawLineW(P.x, P.y, a, 0, '#f5b700', 3.4); drawLineW(a, 0, Q.x, Q.y, '#ff2e63', 3.4);
+      drawBanana(a, 0, 'S(a,0)'); drawDot(Q.x, Q.y, 'Q', '#ff2e63', 6);
+      drawKapi(P.x, P.y, { label: 'P', auraColor: '#f5b700', lookAt: { wx: a, wy: 0 } });
+    } else if (vis === 'vg_q16') {
+      drawParabola(2, 'right', -2, 0, '#00e5ff', 3.4);
+      const sum = 2 / Math.sqrt(3), t1 = (sum + Math.sqrt(sum * sum + 4)) / 2, t2 = -1 / t1;
+      const P = { x: -2 + 2 * t1 * t1, y: 4 * t1 }, Q = { x: -2 + 2 * t2 * t2, y: 4 * t2 };
+      const M = { x: (P.x + Q.x) / 2, y: (P.y + Q.y) / 2 };
+      drawLineW(P.x, P.y, Q.x, Q.y, '#f5b700', 3); drawLineW(M.x, M.y, 16 / 3, 0, '#00e676', 2.6, [6, 4]);
+      drawLineW(0, 0, 16 / 3, 0, '#ff2e63', 4.5);
+      drawRightAngle(M.x, M.y, P.x - M.x, P.y - M.y, 16 / 3 - M.x, -M.y, '#00e676', 11);
+      drawBanana(0, 0, 'S(0,0)'); drawDot(16 / 3, 0, 'R(16/3, 0)', '#ff2e63', 7);
+      drawKapi(P.x, P.y, { label: '60° Chord', auraColor: '#f5b700', lookAt: { wx: 0, wy: 0 } });
+    } else if (vis === 'vg_q11') {
+      drawParabola(1, 'right', 1, 1, '#00e5ff', 3.4);
+      const S = { x: 2, y: 1 }, t1 = Math.sqrt(3), t2 = -Math.sqrt(3);
+      const P = { x: 4, y: 1 + 2 * t1 }, Q = { x: 4, y: 1 + 2 * t2 }, T = { x: -2, y: 1 };
+      drawLineW(T.x, T.y, P.x, P.y, '#f5b700', 2.6); drawLineW(T.x, T.y, Q.x, Q.y, '#f5b700', 2.6);
+      drawLineW(S.x, S.y, T.x, T.y, '#00e676', 4);
+      drawBanana(S.x, S.y, 'S(2,1)'); drawDot(P.x, P.y, 'P', '#00e5ff', 6); drawDot(Q.x, Q.y, 'Q', '#00e5ff', 6);
+      drawKapi(T.x, T.y, { label: 'ST = 4', auraColor: '#00e676', lookAt: { wx: S.x, wy: S.y } });
+    } else if (vis === 'vg_q17') {
+      drawInfLine(-11, 0, 0, 1, '#ff2e63', 3, [8, 5]);
+      drawParabola(4, 'right', -7, 2, '#00e5ff', 3);
+      drawCircleW(1, -1, 12, '#00e676', 'rgba(0,230,118,0.1)', 2.6);
+      drawLineW(-11, -1, 1, -1, '#f5b700', 3.6);
+      drawKapi(1, -1, { label: 'r = 12', auraColor: '#f5b700', lookAt: { wx: -11, wy: -1 } });
+    } else if (vis === 'vg_q4') {
+      drawParabola(1, 'right', 0, 0, '#00e5ff', 3.4);
+      const P = { x: 2, y: 2 * Math.SQRT2 }, Q = { x: 8, y: -4 * Math.SQRT2 };
+      drawLineW(0, 0, P.x, P.y, '#00e676', 2.4); drawLineW(0, 0, Q.x, Q.y, '#00e676', 2.4);
+      drawLineW(P.x, P.y, Q.x, Q.y, '#ff2e63', 3.6);
+      drawRightAngle(0, 0, P.x, P.y, Q.x, Q.y, '#fde047', 14);
+      drawDot(Q.x, Q.y, 'Q(8,-4√2)', '#ff2e63', 6);
+      drawKapi(P.x, P.y, { label: 'PQ = 6√3', auraColor: '#ff2e63', lookAt: { wx: 0, wy: 0 } });
+    } else if (vis === 'vg_q7') {
+      const a = 1.5, h = 6.2, k = 1.8;
+      drawParabola(a, 'right', 0, 0, '#00e5ff', 3.4);
+      const roots = solveDepressedCubic((2 * a - h) / a, -k / a);
+      drawLineW(a, 0, h, k, '#f5b700', 3, [6, 4]);
+      roots.forEach((r, i) => {
+        const x = a * r * r, y = 2 * a * r;
+        drawLineW(h, k, x, y, '#ff2e63', 2.2);
+        drawDot(x, y, ['P', 'Q', 'R'][i], '#00e676', 6);
+      });
+      drawBanana(a, 0, 'S'); drawKapi(h, k, { label: "O'", auraColor: '#f5b700', lookAt: { wx: a, wy: 0 } });
+    } else if (vis === 'vg_ex4_q2') {
+      drawParabola(4, 'right', 0, 0, '#00e5ff', 3.4);
+      drawCircleW(10, 0, 10, '#a78bfa', 'rgba(167,139,250,0.1)', 2.6);
+      drawLineW(12, 0, 4, 8, '#ff2e63', 2.2); drawLineW(12, 0, 4, -8, '#ff2e63', 2.2); drawLineW(12, 0, 0, 0, '#ff2e63', 2.2);
+      drawLineW(0, 0, 4, 8, '#00e676', 2.4); drawLineW(4, 8, 4, -8, '#00e676', 2.4); drawLineW(4, -8, 0, 0, '#00e676', 2.4);
+      drawKapi(12, 0, { label: 'P(12,0) • R=10', auraColor: '#f5b700', lookAt: { wx: 0, wy: 0 } });
+    } else if (vis === 'cg_coc90') {
+      const a = 1.5, py = 2.6 * Math.sin(state.t * 0.9), px = -4 * a;
+      drawInfLine(px, 0, 0, 1, '#a78bfa', 2.4, [6, 5]);
+      drawParabola(a, 'right', 0, 0, '#00e5ff', 3.4);
+      const sD = Math.sqrt(py * py - 4 * a * px);
+      const t1 = (py + sD) / (2 * a), t2 = (py - sD) / (2 * a);
+      const A = { x: a * t1 * t1, y: 2 * a * t1 }, B = { x: a * t2 * t2, y: 2 * a * t2 };
+      drawLineW(px, py, A.x, A.y, '#f5b700', 2.4); drawLineW(px, py, B.x, B.y, '#f5b700', 2.4);
+      drawLineW(A.x, A.y, B.x, B.y, '#00e676', 3.2);
+      drawLineW(0, 0, A.x, A.y, '#a78bfa', 2); drawLineW(0, 0, B.x, B.y, '#a78bfa', 2);
+      drawRightAngle(0, 0, A.x, A.y, B.x, B.y, '#fde047', 14);
+      drawKapi(px, py, { label: 'x = -4a', auraColor: '#a78bfa', lookAt: { wx: 0, wy: 0 } });
+    } else if (vis === 'cg_commontan') {
+      // y^2 = 4x (a=1) and x^2 = -32y (a=8 down); common tangent x - 2y + 4 = 0 touches (4,4) and (-8,-2)
+      drawParabola(1, 'right', 0, 0, '#00e5ff', 3.2);
+      drawParabola(8, 'down', 0, 0, '#ff2e63', 3.2);
+      drawInfLine(4, 4, 2, 1, '#f5b700', 3.2, [], 12);
+      drawDot(-8, -2, '(-8,-2)', '#ff2e63', 6.5);
+      drawKapi(4, 4, { label: '(4,4) • x-2y+4=0', prop: 'board', auraColor: '#f5b700', lookAt: { wx: -8, wy: -2 } });
+    } else if (vis === 'cg_midfocal') {
+      const a = 2, t1 = 1.4 + 0.5 * Math.sin(state.t), t2 = -1 / t1;
+      drawParabola(a, 'right', 0, 0, '#00e5ff', 3.4);
+      // Locus y^2 = 2a(x - a) -> a_locus = a/2 = 1, vertex (a,0)
+      drawParabola(a / 2, 'right', a, 0, '#00e676', 2.8);
+      const P = { x: a * t1 * t1, y: 2 * a * t1 }, Q = { x: a * t2 * t2, y: 2 * a * t2 };
+      const M = { x: (P.x + Q.x) / 2, y: (P.y + Q.y) / 2 };
+      drawLineW(P.x, P.y, Q.x, Q.y, '#f5b700', 2.6);
+      drawBanana(a, 0, 'S(a,0)');
+      drawKapi(M.x, M.y, { label: 'Midpoint Locus', auraColor: '#00e676', lookAt: { wx: a, wy: 0 } });
+    }
+  }
+
+  // =========================================================================
+  // 8. TOP FORMULA PILL & MINIMAL 1-LINE TELEMETRY
+  // =========================================================================
+  function updateHeaderAndTelemetry() {
+    const sc = state.scene;
+    const badge = document.getElementById('sceneBadge');
+    const mf = document.getElementById('mainFormula');
+    const tc = document.getElementById('telemetryChip');
+
+    badge.textContent = `${String(sc).padStart(2, '0')} • ${SCENES[sc - 1].title}`;
+
+    if (sc === 1) {
+      if (state.s1.sub === 'cone') {
+        renderMath(mf, `\\text{Plane } \\parallel \\text{ Slant Generator} \\implies \\text{Parabola } (e = 1)`);
+        tc.innerHTML = `<span class="text-cyan-300">3D Cone Section</span> <span class="text-slate-400">• Drag horizontally to rotate cone</span>`;
+      } else {
+        const { a, kapiT, freeDrag, freeX, freeY } = state.s1;
+        const kx = freeDrag ? freeX : a * kapiT * kapiT, ky = freeDrag ? freeY : 2 * a * kapiT;
+        const ps = Math.hypot(kx - a, ky), pm = Math.abs(kx + a);
+        renderMath(mf, `y^2 = 4ax \\; \\Longleftrightarrow \\; |PS| = |PM| \\; (e = 1)`);
+        tc.innerHTML = `<span class="text-amber-300 mono">PS=${fmt(ps)}</span> <span class="text-emerald-300 mono">PM=${fmt(pm)}</span> <span class="text-cyan-300 mono">e=${fmt(ps / Math.max(0.01, pm), 3)}</span>`;
+      }
+    } else if (sc === 2) {
+      const { form, a, vx, vy } = state.s2;
+      const sx = vx === 0 ? 'x' : `(x${vx > 0 ? '-' : '+'}${fmt(Math.abs(vx), 1)})`;
+      const sy = vy === 0 ? 'y' : `(y${vy > 0 ? '-' : '+'}${fmt(Math.abs(vy), 1)})`;
+      const tex = form === 'right' ? `${sy}^2 = +4(${fmt(a,1)})${sx}`
+                : form === 'left'  ? `${sy}^2 = -4(${fmt(a,1)})${sx}`
+                : form === 'up'    ? `${sx}^2 = +4(${fmt(a,1)})${sy}`
+                : `${sx}^2 = -4(${fmt(a,1)})${sy}`;
+      renderMath(mf, tex);
+      tc.innerHTML = `<span class="text-emerald-300 mono">V(${fmt(vx,1)},${fmt(vy,1)})</span> <span class="text-violet-300 mono">LR = 4a = ${fmt(4*a,1)}</span>`;
+    } else if (sc === 3) {
+      const { sub, a, kapiT, ptX, ptY } = state.s3;
+      if (sub === 'pos') {
+        const s1 = ptY * ptY - 4 * a * ptX;
+        renderMath(mf, `S_1 = y_1^2 - 4ax_1 \\; (<0\\text{ Inside},\\; =0\\text{ On},\\; >0\\text{ Outside})`);
+        tc.innerHTML = `<span class="mono text-cyan-300">S₁ = ${fmt(s1, 2)}</span>`;
+      } else {
+        const t1 = Math.abs(kapiT) < 0.3 ? 0.3 : kapiT, t2 = -1 / t1;
+        const b = a * (1 + t1 * t1), c = a * (1 + t2 * t2);
+        renderMath(mf, `t_1 t_2 = -1 \\quad \\& \\quad \\dfrac{1}{SP}+\\dfrac{1}{SQ}=\\dfrac{1}{a}`);
+        tc.innerHTML = `<span class="mono text-amber-300">SP=${fmt(b,1)}</span> <span class="mono text-rose-300">SQ=${fmt(c,1)}</span> <span class="mono text-emerald-300">HM=${fmt(2*b*c/(b+c),2)}=2a</span>`;
+      }
+    } else if (sc === 4) {
+      const { form, a, t1, t2 } = state.s4;
+      const tex = form === 'param' ? `t y = x + at^2 \\quad (T\\big(at_1t_2,\\; a(t_1+t_2)\\big))`
+                : form === 'slope' ? `y = mx + \\dfrac{a}{m} \\quad \\left(m = \\dfrac{1}{t_1} = ${fmt(1/(t1||0.01),2)}\\right)`
+                : `y y_1 = 2a(x + x_1)`;
+      renderMath(mf, tex);
+      tc.innerHTML = `<span class="mono text-amber-300">t₁=${fmt(t1)}</span> <span class="mono text-emerald-300">T(${fmt(a*t1*t2,1)}, ${fmt(a*(t1+t2),1)})</span>`;
+    } else if (sc === 5) {
+      renderMath(mf, state.s5.area21 ? `\\Delta PQR = 2\\,\\Delta T_1 T_2 T_3` : `\\text{Rays } \\parallel \\text{ Axis} \\implies \\text{Focus } S \\quad | \\quad N\\in(x=0),\\; S'\\in(x=-a)`);
+      tc.innerHTML = `<span class="text-emerald-300">Optical Reflection</span> <span class="text-amber-300">• Foot N on x=0 • Image S' on Directrix</span>`;
+    } else if (sc === 6) {
+      renderMath(mf, `\\text{Director Circle} \\equiv \\text{Directrix: } x + a = 0 \\; (\\angle PTQ = 90^\\circ)`);
+      tc.innerHTML = `<span class="mono text-emerald-300">∠PTQ = 90.0°</span> <span class="mono text-cyan-300">Kapi on x = -${fmt(state.s6.a,1)}</span>`;
+    } else if (sc === 7) {
+      renderMath(mf, state.s7.sub === 'coc' ? `\\text{Pair: } SS_1 = T^2 \\quad | \\quad \\text{CoC: } T = 0` : `\\text{Chord with Midpoint } M(x_1,y_1):\\; T = S_1`);
+      tc.innerHTML = state.s7.sub === 'coc'
+        ? `<span class="mono text-amber-300">P(${fmt(state.s7.px,1)}, ${fmt(state.s7.py,1)})</span> <span class="text-violet-300">• Snap x = -4a for 90° at Vertex</span>`
+        : `<span class="mono text-emerald-300">M(${fmt(state.s7.mx,1)}, ${fmt(state.s7.my,1)})</span>`;
+    } else if (sc === 8) {
+      const { a, t1 } = state.s8;
+      const t = Math.abs(t1) < 0.25 ? 0.25 : t1, t2 = -t - 2 / t;
+      const L = (4 * a * Math.pow(t * t + 1, 1.5)) / (t * t);
+      renderMath(mf, `y + tx = 2at + at^3 \\quad | \\quad t_2 = -t_1 - \\dfrac{2}{t_1}`);
+      tc.innerHTML = `<span class="mono text-rose-300">t₂=${fmt(t2)}</span> <span class="mono text-cyan-300">L=${fmt(L,2)}</span> <span class="mono text-emerald-300">Subnormal=2a=${fmt(2*a,1)}</span>`;
+    } else if (sc === 9) {
+      const { a, h, k } = state.s9;
+      const roots = solveDepressedCubic((2 * a - h) / a, -k / a);
+      renderMath(mf, `at^3 + (2a-h)t - k = 0 \\quad | \\quad 27ak^2 < 4(h-2a)^3`);
+      tc.innerHTML = `<span class="mono ${roots.length===3?'text-emerald-300':'text-rose-300'}">${roots.length} Real Normal(s)</span> <span class="mono text-amber-300">Σt = ${roots.length===3?'0.00':'—'}</span>`;
+    } else if (sc === 10) {
+      const q = ARENA_QUESTIONS[state.s10.qIdx];
+      renderMath(mf, `\\text{JEE Advanced Arena • Q.${state.s10.qIdx + 1} / ${ARENA_QUESTIONS.length}}`);
+      tc.innerHTML = `<span class="text-amber-300 font-bold">${q.source}</span>`;
+    }
+    updateHintCard();
+  }
+
+  let lastHintKey = '';
+  function updateHintCard() {
+    const card = document.getElementById('hintCard');
+    if (!card) return;
+    if (state.scene === 10 || !state.showHint) {
+      card.classList.add('hidden');
+      return;
+    }
+    card.classList.remove('hidden');
+    let h = SCENE_HINTS[state.scene];
+    let subKey = '';
+    if (state.scene === 1) { subKey = state.s1.sub; h = h[subKey]; }
+    else if (state.scene === 3) { subKey = state.s3.sub; h = h[subKey]; }
+    else if (state.scene === 7) { subKey = state.s7.sub; h = h[subKey]; }
+    const cacheKey = `${state.scene}_${subKey}_${state.hintLang}`;
+    if (cacheKey === lastHintKey) return;
+    lastHintKey = cacheKey;
+    document.getElementById('hintBody').innerHTML = inlineMath(h[state.hintLang]);
+    document.getElementById('hintKey').innerHTML = inlineMath(h.key);
+    document.getElementById('hintLangBtn').textContent = state.hintLang === 'hinglish' ? 'Hinglish' : 'English';
+  }
+
+  // =========================================================================
+  // 9. MINIMAL CONTEXT-AWARE BOTTOM DOCK + SCENE 10 ARENA CARD
+  // =========================================================================
+  const bottomDock = document.getElementById('bottomDock');
+  const arenaCard = document.getElementById('arenaCard');
+
+  function buildScenePills() {
+    const wrap = document.getElementById('scenePills');
+    wrap.innerHTML = SCENES.map(s => `
+      <button data-sc="${s.id}" class="scene-pill ${s.id === state.scene ? 'active' : 'text-slate-300 hover:bg-white/10'} w-7 h-7 rounded-lg text-xs font-bold" title="${s.id}. ${s.title}">${s.short}</button>
+    `).join('');
+    wrap.querySelectorAll('[data-sc]').forEach(b => {
+      b.addEventListener('click', () => goScene(parseInt(b.dataset.sc, 10)));
+    });
+  }
+
+  function buildBottomDock() {
+    const sc = state.scene;
+    const playLabel = state.playing ? '⏸' : '▶';
+    let inner = `<button id="playBtn" class="w-8 h-8 rounded-xl bg-cyan-400/20 border border-cyan-400/50 text-cyan-200 font-bold text-xs hover:bg-cyan-400/30 shrink-0" title="Play / Pause">${playLabel}</button>`;
+
+    if (sc === 1) {
+      inner += `
+        <button data-s1sub="cone" class="sub-pill ${state.s1.sub==='cone'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">3D Cone Slice</button>
+        <button data-s1sub="rope" class="sub-pill ${state.s1.sub==='rope'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Kapi Rope (e=1)</button>
+        ${state.s1.sub === 'rope' ? `
+          <div class="flex items-center gap-2 text-xs"><span class="text-slate-400 mono">a</span><input id="sl_a" type="range" min="1.0" max="3.0" step="0.1" value="${state.s1.a}" class="w-24" /></div>
+          <button id="freeDragBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s1.freeDrag?'bg-rose-500/25 border-rose-400 text-rose-200':'border-white/15 text-slate-300'}">${state.s1.freeDrag ? '🔓 Off-Curve Test ON' : '🔒 Test Off-Curve'}</button>
+        ` : ''}
+      `;
+    } else if (sc === 2) {
+      inner += `
+        ${['right','left','up','down'].map(f => `<button data-s2f="${f}" class="sub-pill ${state.s2.form===f?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">${f==='right'?'y²=4ax':f==='left'?'y²=-4ax':f==='up'?'x²=4ay':'x²=-4ay'}</button>`).join('')}
+        <div class="flex items-center gap-1.5 text-xs"><span class="text-slate-400 mono">a</span><input id="sl_a" type="range" min="1.0" max="2.8" step="0.1" value="${state.s2.a}" class="w-20" /></div>
+        <button id="resetVBtn" class="px-2 py-1 rounded-lg text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20">Reset V(0,0)</button>
+      `;
+    } else if (sc === 3) {
+      inner += `
+        <button data-s3sub="pos" class="sub-pill ${state.s3.sub==='pos'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Point Position (S₁)</button>
+        <button data-s3sub="focal" class="sub-pill ${state.s3.sub==='focal'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Focal Chord &amp; Circle</button>
+        <div class="flex items-center gap-1.5 text-xs"><span class="text-slate-400 mono">a</span><input id="sl_a" type="range" min="1.0" max="2.8" step="0.1" value="${state.s3.a}" class="w-20" /></div>
+      `;
+    } else if (sc === 4) {
+      inner += `
+        <button data-s4f="param" class="sub-pill ${state.s4.form==='param'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Parametric</button>
+        <button data-s4f="slope" class="sub-pill ${state.s4.form==='slope'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Slope (m)</button>
+        <button data-s4f="cart" class="sub-pill ${state.s4.form==='cart'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Cartesian</button>
+        <button id="toggleTwoBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s4.showTwo?'bg-emerald-500/20 border-emerald-400 text-emerald-200':'border-white/15 text-slate-300'}">2 Tangents (T)</button>
+      `;
+    } else if (sc === 5) {
+      inner += `
+        <button id="t5Rays" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s5.rays?'bg-emerald-500/20 border-emerald-400 text-emerald-200':'border-white/15 text-slate-300'}">Laser Rays</button>
+        <button id="t5Foot" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s5.foot?'bg-violet-500/20 border-violet-400 text-violet-200':'border-white/15 text-slate-300'}">Foot N</button>
+        <button id="t5Img" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s5.img?'bg-rose-500/20 border-rose-400 text-rose-200':'border-white/15 text-slate-300'}">Image S'</button>
+        <button id="t5Area" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s5.area21?'bg-amber-500/25 border-amber-400 text-amber-200':'border-white/15 text-slate-300'}">Area 2:1</button>
+      `;
+    } else if (sc === 6) {
+      inner += `
+        <div class="flex items-center gap-2 text-xs"><span class="text-emerald-300 mono">Kapi y</span><input id="sl_ky" type="range" min="-3.8" max="3.8" step="0.05" value="${state.s6.ky}" class="w-36" /></div>
+        <div class="flex items-center gap-1.5 text-xs"><span class="text-slate-400 mono">a</span><input id="sl_a" type="range" min="1.2" max="2.8" step="0.1" value="${state.s6.a}" class="w-20" /></div>
+      `;
+    } else if (sc === 7) {
+      inner += `
+        <button data-s7sub="coc" class="sub-pill ${state.s7.sub==='coc'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Pair &amp; CoC</button>
+        <button data-s7sub="mid" class="sub-pill ${state.s7.sub==='mid'?'active':''} px-2.5 py-1 rounded-lg text-xs font-bold border border-white/10 text-slate-300">Midpoint (T=S₁)</button>
+        ${state.s7.sub === 'coc' ? `<button id="snap4aBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-violet-500/25 border border-violet-400 text-violet-200">⚡ Snap x = -4a (90°)</button>` : ''}
+      `;
+    } else if (sc === 8) {
+      inner += `
+        <div class="flex items-center gap-2 text-xs"><span class="text-rose-300 mono">t₁</span><input id="sl_t1" type="range" min="-2.3" max="2.3" step="0.02" value="${state.s8.t1}" class="w-32" /></div>
+        <button id="snapRt2Btn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/25 border border-amber-400 text-amber-200">🎯 Snap t₁ = √2 (90° &amp; 6√3 a)</button>
+        <button id="t8Sub" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s8.showSub?'bg-emerald-500/20 border-emerald-400 text-emerald-200':'border-white/15 text-slate-300'}">Subnormal 2a</button>
+      `;
+    } else if (sc === 9) {
+      inner += `
+        <button data-s9p="3" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 border border-emerald-400/60 text-emerald-200">3 Real Normals</button>
+        <button data-s9p="1" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 border border-rose-400/60 text-rose-200">1 Normal</button>
+        <button id="t9Cir" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.s9.showCircle?'bg-violet-500/25 border-violet-400 text-violet-200':'border-white/15 text-slate-300'}">Conormal Circle</button>
+      `;
+    } else if (sc === 10) {
+      inner += `
+        <button id="prevQBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20">‹ Prev Q</button>
+        <span class="text-xs font-bold text-amber-300 mono px-1">Q${state.s10.qIdx + 1} / ${ARENA_QUESTIONS.length}</span>
+        <button id="nextQBtn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-400/20 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-400/30">Next Q ›</button>
+      `;
+    }
+
+    bottomDock.innerHTML = inner;
+
+    // Wire dock controls
+    document.getElementById('playBtn').addEventListener('click', () => {
+      state.playing = !state.playing;
+      document.getElementById('playBtn').textContent = state.playing ? '⏸' : '▶';
+    });
+
+    if (sc === 1) {
+      bottomDock.querySelectorAll('[data-s1sub]').forEach(b => b.addEventListener('click', () => {
+        state.s1.sub = b.dataset.s1sub; buildBottomDock(); renderFrame();
+      }));
+      const sla = document.getElementById('sl_a');
+      if (sla) sla.addEventListener('input', e => { state.s1.a = parseFloat(e.target.value); renderFrame(); });
+      const fdb = document.getElementById('freeDragBtn');
+      if (fdb) fdb.addEventListener('click', () => {
+        state.s1.freeDrag = !state.s1.freeDrag;
+        if (state.s1.freeDrag) { state.playing = false; state.s1.freeX = 4.2; state.s1.freeY = 2.6; }
+        buildBottomDock(); renderFrame();
+      });
+    } else if (sc === 2) {
+      bottomDock.querySelectorAll('[data-s2f]').forEach(b => b.addEventListener('click', () => {
+        state.s2.form = b.dataset.s2f; buildBottomDock(); renderFrame();
+      }));
+      document.getElementById('sl_a').addEventListener('input', e => { state.s2.a = parseFloat(e.target.value); renderFrame(); });
+      document.getElementById('resetVBtn').addEventListener('click', () => { state.s2.vx = 0; state.s2.vy = 0; renderFrame(); });
+    } else if (sc === 3) {
+      bottomDock.querySelectorAll('[data-s3sub]').forEach(b => b.addEventListener('click', () => {
+        state.s3.sub = b.dataset.s3sub; buildBottomDock(); renderFrame();
+      }));
+      document.getElementById('sl_a').addEventListener('input', e => { state.s3.a = parseFloat(e.target.value); renderFrame(); });
+    } else if (sc === 4) {
+      bottomDock.querySelectorAll('[data-s4f]').forEach(b => b.addEventListener('click', () => {
+        state.s4.form = b.dataset.s4f; buildBottomDock(); renderFrame();
+      }));
+      document.getElementById('toggleTwoBtn').addEventListener('click', () => {
+        state.s4.showTwo = !state.s4.showTwo; buildBottomDock(); renderFrame();
+      });
+    } else if (sc === 5) {
+      document.getElementById('t5Rays').addEventListener('click', () => { state.s5.rays = !state.s5.rays; state.s5.area21 = false; buildBottomDock(); renderFrame(); });
+      document.getElementById('t5Foot').addEventListener('click', () => { state.s5.foot = !state.s5.foot; state.s5.area21 = false; buildBottomDock(); renderFrame(); });
+      document.getElementById('t5Img').addEventListener('click', () => { state.s5.img = !state.s5.img; state.s5.area21 = false; buildBottomDock(); renderFrame(); });
+      document.getElementById('t5Area').addEventListener('click', () => { state.s5.area21 = !state.s5.area21; buildBottomDock(); renderFrame(); });
+    } else if (sc === 6) {
+      document.getElementById('sl_ky').addEventListener('input', e => { state.playing = false; state.s6.ky = parseFloat(e.target.value); renderFrame(); });
+      document.getElementById('sl_a').addEventListener('input', e => { state.s6.a = parseFloat(e.target.value); renderFrame(); });
+    } else if (sc === 7) {
+      bottomDock.querySelectorAll('[data-s7sub]').forEach(b => b.addEventListener('click', () => {
+        state.s7.sub = b.dataset.s7sub; buildBottomDock(); renderFrame();
+      }));
+      const s4a = document.getElementById('snap4aBtn');
+      if (s4a) s4a.addEventListener('click', () => { state.playing = false; state.s7.px = -4 * state.s7.a; state.s7.py = 2.6; renderFrame(); });
+    } else if (sc === 8) {
+      document.getElementById('sl_t1').addEventListener('input', e => { state.playing = false; state.s8.t1 = parseFloat(e.target.value); renderFrame(); });
+      document.getElementById('snapRt2Btn').addEventListener('click', () => {
+        state.playing = false; state.s8.t1 = Math.SQRT2;
+        const sl = document.getElementById('sl_t1'); if (sl) sl.value = Math.SQRT2;
+        renderFrame();
+      });
+      document.getElementById('t8Sub').addEventListener('click', () => { state.s8.showSub = !state.s8.showSub; buildBottomDock(); renderFrame(); });
+    } else if (sc === 9) {
+      bottomDock.querySelectorAll('[data-s9p]').forEach(b => b.addEventListener('click', () => {
+        state.playing = false;
+        const a = state.s9.a;
+        if (b.dataset.s9p === '3') { state.s9.h = 4.2 * a; state.s9.k = 1.0 * a; }
+        else { state.s9.h = 1.4 * a; state.s9.k = 2.8 * a; }
+        renderFrame();
+      }));
+      document.getElementById('t9Cir').addEventListener('click', () => { state.s9.showCircle = !state.s9.showCircle; buildBottomDock(); renderFrame(); });
+    } else if (sc === 10) {
+      document.getElementById('prevQBtn').addEventListener('click', () => {
+        state.s10.qIdx = (state.s10.qIdx + ARENA_QUESTIONS.length - 1) % ARENA_QUESTIONS.length;
+        state.s10.showTrick = false; resetCamera(10); buildBottomDock(); buildArenaCard(); renderFrame();
+      });
+      document.getElementById('nextQBtn').addEventListener('click', () => {
+        state.s10.qIdx = (state.s10.qIdx + 1) % ARENA_QUESTIONS.length;
+        state.s10.showTrick = false; resetCamera(10); buildBottomDock(); buildArenaCard(); renderFrame();
+      });
+    }
+  }
+
+  function buildArenaCard() {
+    if (state.scene !== 10) { arenaCard.classList.add('hidden'); return; }
+    arenaCard.classList.remove('hidden');
+    const i = state.s10.qIdx, q = ARENA_QUESTIONS[i], picked = state.s10.picked[i];
+    arenaCard.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">${q.source}</span>
+        <span class="text-[11px] font-bold mono text-emerald-300">Score: ${Object.keys(state.s10.picked).filter(k => state.s10.picked[k] === ARENA_QUESTIONS[k].ans).length}/${ARENA_QUESTIONS.length}</span>
+      </div>
+      <div class="text-sm font-semibold text-white leading-relaxed katex-sm">${inlineMath(q.q)}</div>
+      <div class="grid grid-cols-2 gap-2">
+        ${q.opts.map((o, oi) => {
+          let cls = 'bg-white/5 border-white/15 text-slate-100 hover:border-cyan-400';
+          if (picked !== undefined) {
+            if (oi === q.ans) cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-100';
+            else if (oi === picked) cls = 'bg-rose-500/25 border-rose-400 text-rose-100';
+          }
+          return `<button data-aopt="${oi}" class="px-2.5 py-2 rounded-xl border ${cls} text-xs font-bold flex items-center gap-2 transition">
+            <span class="w-5 h-5 rounded bg-black/50 flex items-center justify-center text-[11px]">${['A','B','C','D'][oi]}</span>
+            <span class="katex-sm">${inlineMath(o)}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <button id="revealTrickBtn" class="w-full py-2 rounded-xl text-xs font-extrabold bg-amber-400/20 border border-amber-400/50 text-amber-200 hover:bg-amber-400/30 transition">
+        ${state.s10.showTrick ? '▲ Hide Ranker Shortcut' : '⚡ 60-Sec Ranker Shortcut'}
+      </button>
+      ${state.s10.showTrick ? `
+        <div class="p-2.5 rounded-xl bg-black/60 border border-amber-400/30 text-xs text-slate-200 leading-relaxed katex-sm">
+          ${inlineMath(q.trick)}
+        </div>` : ''}
+    `;
+    arenaCard.querySelectorAll('[data-aopt]').forEach(b => b.addEventListener('click', () => {
+      state.s10.picked[i] = parseInt(b.dataset.aopt, 10);
+      state.s10.showTrick = true;
+      buildArenaCard();
+    }));
+    document.getElementById('revealTrickBtn').addEventListener('click', () => {
+      state.s10.showTrick = !state.s10.showTrick;
+      buildArenaCard();
+    });
+  }
+
+  function goScene(id) {
+    state.scene = Math.max(1, Math.min(10, id));
+    state.kapiTrail = [];
+    resetCamera(state.scene);
+    buildScenePills();
+    buildBottomDock();
+    buildArenaCard();
+    renderFrame();
+  }
+
+  // =========================================================================
+  // 10. DIRECT KAPI DRAGGING + CAMERA PAN/ZOOM
+  // =========================================================================
+  let activeHandle = null, panStart = null;
+  function getPos(e) {
+    const r = mathCanvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  mathCanvas.addEventListener('pointerdown', e => {
+    if (state.writeOpen && ink.mode !== 'interact') return;
+    const pos = getPos(e);
+    for (const h of handles) {
+      const sp = w2s(h.wx, h.wy);
+      if (Math.hypot(pos.x - sp.x, pos.y - sp.y) <= h.r + 8) {
+        activeHandle = h.id;
+        state.playing = false;
+        const pb = document.getElementById('playBtn'); if (pb) pb.textContent = '▶';
+        mathCanvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    panStart = { x: pos.x, y: pos.y, cx: state.cam.cx, cy: state.cam.cy, rot: state.s1.coneRot };
+    mathCanvas.setPointerCapture(e.pointerId);
+  });
+
+  mathCanvas.addEventListener('pointermove', e => {
+    const pos = getPos(e);
+    if (activeHandle) {
+      const w = s2w(pos.x, pos.y);
+      if (activeHandle === 's1_kapi') {
+        if (state.s1.freeDrag) { state.s1.freeX = w.x; state.s1.freeY = w.y; }
+        else state.s1.kapiT = Math.max(-2.3, Math.min(2.3, w.y / (2 * state.s1.a)));
+      } else if (activeHandle === 's2_v') {
+        state.s2.vx = Math.max(-4, Math.min(4, w.x)); state.s2.vy = Math.max(-3, Math.min(3, w.y));
+      } else if (activeHandle === 's2_kapi') {
+        const f = state.s2.form, a = state.s2.a;
+        const raw = (f === 'right' || f === 'left') ? (w.y - state.s2.vy) / (2 * a) : (w.x - state.s2.vx) / (2 * a);
+        state.s2.kapiT = Math.max(-2.2, Math.min(2.2, raw));
+      } else if (activeHandle === 's3_pt') {
+        state.s3.ptX = w.x; state.s3.ptY = w.y;
+      } else if (activeHandle === 's3_kapi') {
+        state.s3.kapiT = Math.max(-2.2, Math.min(2.2, w.y / (2 * state.s3.a)));
+      } else if (activeHandle === 's4_p') {
+        state.s4.t1 = Math.max(-2.2, Math.min(2.2, w.y / (2 * state.s4.a)));
+      } else if (activeHandle === 's4_q') {
+        state.s4.t2 = Math.max(-2.2, Math.min(2.2, w.y / (2 * state.s4.a)));
+      } else if (activeHandle === 's5_p') {
+        state.s5.t1 = Math.max(-2.1, Math.min(2.1, w.y / (2 * state.s5.a)));
+      } else if (activeHandle === 's6_kapi') {
+        state.s6.ky = Math.max(-3.8, Math.min(3.8, w.y));
+        const sl = document.getElementById('sl_ky'); if (sl) sl.value = state.s6.ky;
+      } else if (activeHandle === 's7_p') {
+        state.s7.px = w.x; state.s7.py = w.y;
+      } else if (activeHandle === 's7_m') {
+        state.s7.mx = w.x; state.s7.my = w.y;
+      } else if (activeHandle === 's8_p') {
+        state.s8.t1 = Math.max(-2.3, Math.min(2.3, w.y / (2 * state.s8.a)));
+        const sl = document.getElementById('sl_t1'); if (sl) sl.value = state.s8.t1;
+      } else if (activeHandle === 's9_o') {
+        state.s9.h = Math.max(-2, Math.min(12, w.x)); state.s9.k = Math.max(-6, Math.min(6, w.y));
+      }
+      renderFrame();
+      return;
+    }
+    if (panStart) {
+      if (state.scene === 1 && state.s1.sub === 'cone') {
+        state.s1.coneRot = panStart.rot + (pos.x - panStart.x) * 0.01;
+      } else {
+        state.cam.cx = panStart.cx - (pos.x - panStart.x) / state.cam.scale;
+        state.cam.cy = panStart.cy + (pos.y - panStart.y) / state.cam.scale;
+      }
+      renderFrame();
+    }
+  });
+  mathCanvas.addEventListener('pointerup', () => { activeHandle = null; panStart = null; });
+  mathCanvas.addEventListener('pointercancel', () => { activeHandle = null; panStart = null; });
+  mathCanvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.cam.scale = Math.max(14, Math.min(120, state.cam.scale * (e.deltaY < 0 ? 1.1 : 0.91)));
+    renderFrame();
+  }, { passive: false });
+
+  // =========================================================================
+  // 11. SILKY-SMOOTH SMARTBOARD PEN OVERLAY
+  // =========================================================================
+  const ink = { mode: 'pen', color: '#f5b700', size: 5, strokes: [], cur: null };
+
+  function syncInkCanvas() {
+    drawCanvas.classList.toggle('drawing-active', state.writeOpen && ink.mode !== 'interact');
+  }
+
+  function paintStroke(st) {
+    if (!st.pts.length) return;
+    dctx.save();
+    dctx.lineCap = 'round'; dctx.lineJoin = 'round';
+    if (st.mode === 'eraser') {
+      dctx.globalCompositeOperation = 'destination-out';
+      dctx.strokeStyle = '#000'; dctx.lineWidth = st.size * 4;
+    } else if (st.mode === 'highlighter') {
+      dctx.globalCompositeOperation = 'source-over';
+      dctx.strokeStyle = st.color; dctx.globalAlpha = 0.34; dctx.lineWidth = st.size * 3.4;
+    } else {
+      dctx.globalCompositeOperation = 'source-over';
+      dctx.strokeStyle = st.color; dctx.globalAlpha = 1; dctx.lineWidth = st.size;
+    }
+    dctx.beginPath(); dctx.moveTo(st.pts[0].x, st.pts[0].y);
+    if (st.pts.length === 1) dctx.lineTo(st.pts[0].x + 0.1, st.pts[0].y + 0.1);
+    else {
+      for (let i = 1; i < st.pts.length - 1; i++) {
+        dctx.quadraticCurveTo(st.pts[i].x, st.pts[i].y, (st.pts[i].x + st.pts[i + 1].x) / 2, (st.pts[i].y + st.pts[i + 1].y) / 2);
+      }
+      const last = st.pts[st.pts.length - 1];
+      dctx.lineTo(last.x, last.y);
+    }
+    dctx.stroke();
+    dctx.restore();
+  }
+
+  function redrawInk() {
+    dctx.clearRect(0, 0, W, H);
+    ink.strokes.forEach(paintStroke);
+    if (ink.cur) paintStroke(ink.cur);
+  }
+
+  drawCanvas.addEventListener('pointerdown', e => {
+    if (!state.writeOpen || ink.mode === 'interact') return;
+    drawCanvas.setPointerCapture(e.pointerId);
+    const r = drawCanvas.getBoundingClientRect();
+    ink.cur = { mode: ink.mode, color: ink.color, size: ink.size, pts: [{ x: e.clientX - r.left, y: e.clientY - r.top }] };
+    redrawInk();
+  });
+  drawCanvas.addEventListener('pointermove', e => {
+    if (!ink.cur) return;
+    const r = drawCanvas.getBoundingClientRect();
+    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    list.forEach(ev => ink.cur.pts.push({ x: ev.clientX - r.left, y: ev.clientY - r.top }));
+    redrawInk();
+  });
+  function endInk() { if (!ink.cur) return; ink.strokes.push(ink.cur); ink.cur = null; redrawInk(); }
+  drawCanvas.addEventListener('pointerup', endInk);
+  drawCanvas.addEventListener('pointercancel', endInk);
+
+  // =========================================================================
+  // 12. TOP CONTROLS & KEYBOARD SHORTCUTS
+  // =========================================================================
+  document.getElementById('prevSceneBtn').addEventListener('click', () => goScene(state.scene > 1 ? state.scene - 1 : 10));
+  document.getElementById('nextSceneBtn').addEventListener('click', () => goScene(state.scene < 10 ? state.scene + 1 : 1));
+
+  document.getElementById('hintToggleBtn').addEventListener('click', () => {
+    state.showHint = !state.showHint;
+    document.getElementById('hintToggleBtn').classList.toggle('bg-emerald-400/20', state.showHint);
+    document.getElementById('hintToggleBtn').classList.toggle('text-emerald-200', state.showHint);
+    updateHintCard();
+  });
+  document.getElementById('hintLangBtn').addEventListener('click', () => {
+    state.hintLang = state.hintLang === 'hinglish' ? 'english' : 'hinglish';
+    lastHintKey = '';
+    updateHintCard();
+  });
+
+  document.getElementById('writeBtn').addEventListener('click', () => {
+    state.writeOpen = !state.writeOpen;
+    document.getElementById('inkToolbar').classList.toggle('hidden', !state.writeOpen);
+    document.getElementById('writeBtn').classList.toggle('bg-amber-400/25', state.writeOpen);
+    syncInkCanvas();
+  });
+
+  function setUiHidden(hide) {
+    state.uiHidden = hide;
+    stageEl.classList.toggle('ui-hidden', hide);
+    document.getElementById('restoreUiBtn').classList.toggle('hidden', !hide);
+  }
+  document.getElementById('cleanBtn').addEventListener('click', () => setUiHidden(true));
+  document.getElementById('restoreUiBtn').addEventListener('click', () => setUiHidden(false));
+
+  document.getElementById('fullBtn').addEventListener('click', () => {
+    state.fullBoard = !state.fullBoard;
+    stageEl.classList.toggle('fullboard-stage', state.fullBoard);
+    document.getElementById('fullBtn').textContent = state.fullBoard ? '✕ Exit' : '⛶ Full';
+    requestAnimationFrame(() => { resizeAll(); setTimeout(resizeAll, 60); });
+  });
+
+  document.querySelectorAll('[data-ink]').forEach(b => b.addEventListener('click', () => {
+    ink.mode = b.dataset.ink;
+    document.querySelectorAll('[data-ink]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    syncInkCanvas();
+  }));
+  document.querySelectorAll('[data-col]').forEach(b => b.addEventListener('click', () => {
+    ink.color = b.dataset.col;
+    document.querySelectorAll('[data-col]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    if (ink.mode === 'eraser' || ink.mode === 'interact') {
+      ink.mode = 'pen';
+      document.querySelectorAll('[data-ink]').forEach(x => x.classList.toggle('active', x.dataset.ink === 'pen'));
+      syncInkCanvas();
+    }
+  }));
+  document.querySelectorAll('[data-sz]').forEach(b => b.addEventListener('click', () => {
+    ink.size = parseInt(b.dataset.sz, 10);
+    document.querySelectorAll('[data-sz]').forEach(x => {
+      x.classList.remove('bg-cyan-400', 'text-black'); x.classList.add('bg-white/10', 'text-slate-300');
+    });
+    b.classList.remove('bg-white/10', 'text-slate-300'); b.classList.add('bg-cyan-400', 'text-black');
+  }));
+  document.getElementById('undoInkBtn').addEventListener('click', () => { ink.strokes.pop(); redrawInk(); });
+  document.getElementById('clearInkBtn').addEventListener('click', () => { ink.strokes = []; redrawInk(); });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') goScene(state.scene < 10 ? state.scene + 1 : 1);
+    else if (e.key === 'ArrowLeft') goScene(state.scene > 1 ? state.scene - 1 : 10);
+    else if (e.key === 'Escape' && state.fullBoard) document.getElementById('fullBtn').click();
+  });
+
+  // =========================================================================
+  // 13. 60FPS CINEMA ANIMATION LOOP
+  // =========================================================================
+  let lastTs = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+    lastTs = ts;
+    state.t += dt;
+
+    if (state.playing) {
+      if (state.scene === 1) {
+        if (state.s1.sub === 'cone') state.s1.coneRot += dt * 0.42;
+        else if (!state.s1.freeDrag) state.s1.kapiT = 1.18 * Math.sin(state.t * 0.72 + 0.9);
+      } else if (state.scene === 2) {
+        state.s2.kapiT = 1.2 * Math.sin(state.t * 0.75 + 0.8);
+      } else if (state.scene === 3 && state.s3.sub === 'focal') {
+        state.s3.kapiT = 1.35 + 0.65 * Math.sin(state.t * 0.7);
+      } else if (state.scene === 4) {
+        state.s4.t1 = 1.15 * Math.sin(state.t * 0.65 + 0.8);
+      } else if (state.scene === 5) {
+        state.s5.t1 = 1.15 * Math.sin(state.t * 0.55 + 0.8);
+      } else if (state.scene === 6) {
+        state.s6.ky = 2.6 * Math.sin(state.t * 0.7);
+        const sl = document.getElementById('sl_ky'); if (sl) sl.value = state.s6.ky;
+      } else if (state.scene === 8) {
+        state.s8.t1 = 1.42 + 0.55 * Math.sin(state.t * 0.75);
+        const sl = document.getElementById('sl_t1'); if (sl) sl.value = state.s8.t1;
+      } else if (state.scene === 9) {
+        state.s9.h = 5.6 + 3.0 * Math.cos(state.t * 0.6);
+        state.s9.k = 2.4 * Math.sin(state.t * 0.8);
+      }
+    }
+
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('load', () => {
+    goScene(1);
+    resizeAll();
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>
